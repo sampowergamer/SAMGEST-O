@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>SAM GESTÃO</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="brand-mark">SAM</div>
+      <h1>SAM GESTÃO</h1>
+      <p class="muted">Controle de produção e financeiro</p>
+      <label>E-mail</label><input id="email" type="email" placeholder="seu@email.com">
+      <label>Senha</label><input id="password" type="password" placeholder="Sua senha">
+      <button id="loginBtn">Entrar</button>
+      <button id="signupBtn" class="secondary">Criar conta</button>
+      <button id="googleBtn" class="google">Entrar com Google</button>
+      <p id="authMsg" class="message"></p>
+      <p class="tiny">Configure primeiro a URL e a chave pública do Supabase em <b>config.js</b>.</p>
+    </div>
+  </div>
+
+  <div id="appView" class="app hidden">
+    <aside class="sidebar">
+      <div class="side-brand"><span class="brand-mark small">SAM</span><div><b>SAM GESTÃO</b><small>Controle inteligente</small></div></div>
+      <nav>
+        <button class="nav-btn active" data-page="dashboard">▦ Visão geral</button>
+        <button class="nav-btn" data-page="fechamento">＋ Fechamento diário</button>
+        <button class="nav-btn" data-page="ajustes">− Descontos e ajustes</button>
+        <button class="nav-btn" data-page="pagamentos">R$ Pagamentos</button>
+        <button class="nav-btn" data-page="relatorios">▤ Relatórios</button>
+        <button class="nav-btn" data-page="configuracoes">⚙ Configurações</button>
+      </nav>
+      <div class="side-bottom"><span id="userLabel"></span><button id="logoutBtn" class="logout">Sair</button></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar"><div><span class="eyebrow">PAINEL DE CONTROLE</span><h1 id="pageTitle">Visão geral</h1></div><div class="top-right"><span id="rolePill" class="pill">USUÁRIO</span><span id="todayLabel"></span></div></header>
+      <section id="dashboard" class="page">
+        <div class="welcome"><div><h2>Resumo da operação</h2><p>Veja sua produção, descontos e valores recebidos.</p></div><div class="date-chip" id="dashDate"></div></div>
+        <div class="stats">
+          <article class="stat"><span>Produção bruta</span><strong id="grossStat">R$ 0,00</strong><small>Valor registrado</small></article>
+          <article class="stat"><span>Descontos</span><strong id="discountStat">R$ 0,00</strong><small>Multas e ajustes</small></article>
+          <article class="stat"><span>Valor líquido</span><strong id="netStat">R$ 0,00</strong><small>Após descontos</small></article>
+          <article class="stat"><span>Recebido</span><strong id="paidStat">R$ 0,00</strong><small>Pagamentos lançados</small></article>
+        </div>
+        <div class="grid-two">
+          <article class="panel"><div class="panel-head"><h3>Produção de hoje</h3><span class="pill green">HOJE</span></div><div class="metric-line"><span>Produtos recebidos</span><b id="todayRegular">0</b></div><div class="metric-line"><span>Avulsos entregues</span><b id="todayExtra">0</b></div><div class="metric-line"><span>Congelados entregues</span><b id="todayFrozen">0</b></div><div class="metric-line total"><span>Valor do dia</span><b id="todayValue">R$ 0,00</b></div></article>
+          <article class="panel"><div class="panel-head"><h3>Saldo a receber</h3><span class="pill">ACUMULADO</span></div><div class="big-number" id="balanceStat">R$ 0,00</div><p class="muted">Produção líquida menos pagamentos registrados.</p><button class="secondary" data-goto="relatorios">Ver relatórios</button></article>
+        </div>
+        <article class="panel"><div class="panel-head"><h3>Últimos fechamentos</h3><button class="secondary" data-goto="fechamento">Novo fechamento</button></div><div class="table-wrap"><table><thead><tr><th>Data</th><th>Recebidos</th><th>Avulsos</th><th>Congelados</th><th>Total</th></tr></thead><tbody id="recentRows"><tr><td colspan="5">Carregando...</td></tr></tbody></table></div></article>
+      </section>
+
+      <section id="fechamento" class="page hidden">
+        <div class="section-intro"><h2>Fechamento diário</h2><p>Registre a produção e as entregas realizadas.</p></div>
+        <div class="form-grid">
+          <article class="panel form-panel">
+            <h3>Registrar produção</h3>
+            <label>Data do fechamento</label><input id="workDate" type="date">
+            <div class="field-row"><div><label>Produtos recebidos</label><input id="regularQty" type="number" min="0" value="0"></div><div><label>Avulsos recebidos</label><input id="extraQty" type="number" min="0" value="0"></div></div>
+            <div class="field-row"><div><label>Avulsos entregues</label><input id="extraDelivered" type="number" min="0" value="0"></div><div><label>Congelados entregues hoje</label><input id="frozenDelivered" type="number" min="0" value="0"></div></div>
+            <label>Observações</label><textarea id="closingNotes" rows="3" placeholder="Ex.: rota, região ou observações"></textarea>
+            <div class="calc-box"><span>Valor estimado do dia</span><strong id="closingEstimate">R$ 0,00</strong><small>Congelados são registrados com vínculo ao dia de origem, sem duplicar produção.</small></div>
+            <button id="saveClosing">Salvar fechamento</button><p id="closingMsg" class="message"></p>
+          </article>
+          <article class="panel form-panel">
+            <h3>Registrar retorno congelado</h3>
+            <p class="muted">Informe a quantidade que voltou sem entrega. Ela fica ligada à data original e poderá ser tentada novamente.</p>
+            <label>Data original da produção</label><input id="originDate" type="date">
+            <label>Quantidade que voltou</label><input id="frozenReturned" type="number" min="1" value="1">
+            <label>Observação</label><input id="frozenNote" placeholder="Ex.: cliente ausente">
+            <button id="saveFrozen" class="secondary">Registrar retorno</button><p id="frozenMsg" class="message"></p>
+            <div class="notice">A entrega de congelado não cria nova produção. O sistema mantém a origem para evitar pagamento em duplicidade.</div>
+          </article>
+        </div>
+        <article class="panel"><h3>Histórico de congelados pendentes</h3><div class="table-wrap"><table><thead><tr><th>Data de origem</th><th>Quantidade pendente</th><th>Observação</th></tr></thead><tbody id="frozenRows"></tbody></table></div></article>
+      </section>
+
+      <section id="ajustes" class="page hidden">
+        <div class="section-intro"><h2>Descontos e ajustes</h2><p>Multas, produtos perdidos, avarias, adiantamentos e outros lançamentos.</p></div>
+        <article class="panel form-panel narrow">
+          <label>Data</label><input id="adjustDate" type="date">
+          <label>Tipo</label><select id="adjustType"><option value="multa">Multa</option><option value="perda">Produto perdido/avariado</option><option value="adiantamento">Dinheiro emprestado/adiantamento</option><option value="outro">Outro desconto</option></select>
+          <label>Descrição</label><input id="adjustDesc" placeholder="Descreva o motivo">
+          <label>Valor (R$)</label><input id="adjustAmount" type="number" min="0.01" step="0.01">
+          <button id="saveAdjustment">Salvar ajuste</button><p id="adjustMsg" class="message"></p>
+        </article>
+        <article class="panel"><h3>Lançamentos recentes</h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Valor</th></tr></thead><tbody id="adjustRows"></tbody></table></div></article>
+      </section>
+
+      <section id="pagamentos" class="page hidden">
+        <div class="section-intro"><h2>Pagamentos recebidos</h2><p>Registre cada valor que entrou na sua conta ou foi pago em dinheiro.</p></div>
+        <article class="panel form-panel narrow">
+          <label>Data do recebimento</label><input id="paymentDate" type="date">
+          <label>Valor recebido (R$)</label><input id="paymentAmount" type="number" min="0.01" step="0.01">
+          <label>Descrição / referência</label><input id="paymentDesc" placeholder="Ex.: pagamento da quinzena">
+          <button id="savePayment">Registrar pagamento</button><p id="paymentMsg" class="message"></p>
+        </article>
+        <article class="panel"><h3>Histórico de pagamentos</h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr></thead><tbody id="paymentRows"></tbody></table></div></article>
+      </section>
+
+      <section id="relatorios" class="page hidden">
+        <div class="section-intro"><h2>Relatórios</h2><p>Consulte períodos e confira produção, descontos e recebimentos.</p></div>
+        <article class="panel">
+          <div class="field-row report-filters"><div><label>Data inicial</label><input id="reportStart" type="date"></div><div><label>Data final</label><input id="reportEnd" type="date"></div><div class="filter-actions"><button id="runReport">Gerar relatório</button></div></div>
+          <div class="stats compact"><article class="stat"><span>Produção bruta</span><strong id="reportGross">R$ 0,00</strong></article><article class="stat"><span>Descontos</span><strong id="reportDiscount">R$ 0,00</strong></article><article class="stat"><span>Líquido do período</span><strong id="reportNet">R$ 0,00</strong></article><article class="stat"><span>Pagamentos no período</span><strong id="reportPaid">R$ 0,00</strong></article></div>
+          <div class="report-actions"><button id="exportCsv" class="secondary">Exportar CSV (Excel)</button><span id="reportMsg" class="muted"></span></div>
+        </article>
+        <article class="panel"><h3>Fechamentos do período</h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Recebidos</th><th>Avulsos entregues</th><th>Valor</th></tr></thead><tbody id="reportRows"></tbody></table></div></article>
+      </section>
+
+      <section id="configuracoes" class="page hidden">
+        <div class="section-intro"><h2>Configurações</h2><p>Defina os valores por unidade. As alterações valem para novos fechamentos.</p></div>
+        <article class="panel form-panel narrow">
+          <label>Valor por produto recebido (R$)</label><input id="rateRegular" type="number" min="0" step="0.01">
+          <label>Valor por avulso (R$)</label><input id="rateExtra" type="number" min="0" step="0.01">
+          <label>Valor por congelado entregue (R$)</label><input id="rateFrozen" type="number" min="0" step="0.01">
+          <button id="saveRates">Salvar valores</button><p id="ratesMsg" class="message"></p>
+          <div class="notice">Valor inicial do avulso: R$ 4,00. Congelados são pagos conforme a regra definida pela sua operação, mas sempre preservam a data de origem.</div>
+        </article>
+      </section>
+    </main>
+  </div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
