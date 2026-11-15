@@ -1,51 +1,36 @@
-# SAM GESTÃO
+# SAM GESTÃO 2.0 - atualização visual e mobile
 
-Primeira versão web responsiva para celular e computador, com Supabase.
+Esta atualização foi feita sobre os arquivos da versão 1.0 enviada pelo usuário. Ela preserva as tabelas e funcionalidades existentes e adiciona navegação em gaveta no celular, novo banner de login, botão Google com ícone, exibição de nome/foto fornecidos pelo login Google e registro de aceite do termo no Supabase.
 
-## O que já está nesta versão
-- Login e cadastro por e-mail/senha.
-- Botão de autenticação Google (precisa habilitar o provedor Google no Supabase).
-- Painel de produção, descontos, pagamentos e relatórios.
-- Fechamentos diários e valores unitários configuráveis.
-- Registro de retornos congelados com data de origem.
-- Exportação CSV que abre no Excel.
-- Layout adaptado para telas pequenas e grandes.
+## Arquivos
+- `index.html`: login, painel, menu gaveta e tela de consentimento.
+- `style.css`: visual responsivo, animações suaves e acessibilidade a movimento reduzido.
+- `app.js`: autenticação existente, navegação, perfil e registro de consentimento.
+- `config.example.js`: modelo de configuração. O site continua carregando `config.js`; preserve o `config.js` real que já está no GitHub/Netlify. Para testar em uma pasta limpa, copie o exemplo para `config.js` e preencha com a URL e a chave pública do seu projeto.
+- `manifest.json`: metadados para instalação como aplicativo web.
+- `banner-entregas.webp`: banner otimizado da tela de login.
+- `migration_v2.sql`: migração aditiva para Supabase, sem apagar dados existentes.
+- `supabase.sql`: SQL original da versão 1.0, mantido apenas como referência para instalação nova.
 
-## 1. Criar o banco no Supabase
-1. Abra o projeto Supabase.
-2. Entre em SQL Editor > New query.
-3. Abra `supabase.sql`, copie todo o conteúdo e execute.
-4. Em Authentication > URL Configuration, informe a URL do site Netlify em Site URL e Redirect URLs.
+## ATENÇÃO: ordem de atualização
+1. Faça backup do Supabase antes de qualquer alteração.
+2. **Não substitua o `config.js` atual do GitHub.** O ZIP recebido continha apenas marcadores de exemplo, não suas credenciais reais. Mantenha o `config.js` que já funciona no site. Se precisar criar um arquivo local novo, copie `config.example.js` para `config.js` e preencha a URL e a chave pública. Não use `service_role` ou `secret` no navegador.
+3. No Supabase existente, abra SQL Editor e execute **somente `migration_v2.sql`**. Não execute novamente o SQL inicial para atualizar um banco que já está em uso.
+4. Teste localmente pelo VS Code/Live Server.
+5. Envie os arquivos desta pasta para a raiz do repositório GitHub que está conectado ao Netlify. Inclua `banner-entregas.webp` e `migration_v2.sql`.
+6. O Netlify fará o deploy. Mantenha a mesma URL do site e as configurações OAuth já cadastradas.
 
-## 2. Configurar a aplicação
-1. Abra `config.js`.
-2. Cole a Project URL e a chave `anon`/`publishable` do Supabase.
-3. Não use a chave `service_role` no navegador.
-4. Salve o arquivo.
+## Consentimento
+O aceite é gravado na tabela `consent_acceptances`, associado ao usuário e à versão `2026-11-v1`. A tela volta a aparecer se a versão do termo for alterada no `app.js`. O texto fornecido é uma base inicial de transparência, não substitui revisão jurídica nem uma política de privacidade completa. Antes de abrir o beta ao público, informe a identidade e contato do controlador, retenção, canal de direitos e demais detalhes aplicáveis à operação.
 
-## 3. Testar no computador
-Abra a pasta no VS Code. Para testar, use a extensão Live Server e abra o endereço local que ela mostrar.
+## Perfil Google
+A tela usa `full_name`/`name` e `avatar_url`/`picture` dos metadados entregues pelo provedor de autenticação. A migração também preenche as colunas `profiles.full_name` e `profiles.avatar_url` para contas existentes. O app não pede escopos adicionais além dos dados básicos do perfil.
 
-## 4. Publicar no GitHub e Netlify
-1. Crie um repositório no GitHub.
-2. Envie os arquivos desta pasta para a raiz do repositório.
-3. No Netlify, escolha Add new site > Import an existing project.
-4. Conecte o GitHub e selecione o repositório.
-5. Build command: deixe vazio. Publish directory: `.`.
-6. Publique e copie a URL do site para configurar no Supabase.
+## O que esta atualização NÃO faz
+- Não muda as regras financeiras existentes nem implementa baixa automática por lote dos congelados.
+- Não cria painel administrativo global; a política original mantém cada usuário isolado nos próprios registros.
+- Não implementa recuperação de senha, exportação PDF ou Excel formatado.
+- Não substitui revisão de segurança, testes e revisão jurídica antes de uso público com dados reais.
 
-## 5. Habilitar Google
-No Supabase: Authentication > Providers > Google. Configure Client ID e Client Secret obtidos no Google Cloud. Depois inclua a URL de callback indicada pelo Supabase no Google Cloud.
-
-## Atenção às regras de operação
-- Produtos recebidos e avulsos entregues são calculados na data do fechamento.
-- Avulso começa em R$ 4,00 por unidade.
-- Congelados ficam registrados em `frozen_returns` com a data original. O formulário de fechamento permite informar quantos congelados foram entregues, mas a baixa automática da quantidade pendente ainda precisa ser concluída numa próxima etapa. Não some congelados como nova produção se o pagamento já foi atribuído à data original.
-- Nesta versão, o fechamento registra congelados entregues com a tarifa configurada, mas a tela não faz a conciliação automática por lote de origem. Use essa informação como controle operacional e valide a regra de pagamento com o contratante antes de fechar valores.
-- O acesso aos registros é isolado por usuário. O papel admin é marcado pelo e-mail informado, mas a visualização administrativa global ainda não está habilitada no banco.
-
-## Limitações desta primeira entrega
-- O login Google depende de configuração externa.
-- Exportação CSV disponível; PDF e Excel formatado ficam para evolução.
-- Para evitar duplicidade de fechamento, revise os lançamentos antes de salvar. Esta versão aceita mais de um fechamento na mesma data.
-- O sistema ainda não desconta automaticamente as entregas congeladas do saldo pendente; registra a origem e as quantidades informadas.
+## Configuração pública
+`config.js` usa apenas a URL e a chave pública `anon`/`publishable`. Essas credenciais são utilizadas pelo navegador, mas a segurança depende das políticas RLS do Supabase. Nunca publique `service_role`, `secret`, senha de banco ou Client Secret do Google.

@@ -2,6 +2,8 @@ const $ = id => document.getElementById(id);
 const money = n => Number(n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 let db=null, session=null, rates={regular:4,extra:4,frozen:4}, closings=[], adjustments=[], payments=[], frozenItems=[];
+const CONSENT_VERSION="2026-11-v1";
+const FALLBACK_AVATAR="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='100%25' height='100%25' fill='%23243b5b'/%3E%3Ctext x='50%25' y='56%25' font-size='26' text-anchor='middle' fill='white'%3EU%3C/text%3E%3C/svg%3E";
 const cfg=window.SAM_CONFIG||{};
 function msg(id,t){$(id).textContent=t||""}
 function init(){
@@ -19,6 +21,9 @@ function bind(){
   $("loginBtn").onclick=()=>auth("login"); $("signupBtn").onclick=()=>auth("signup");
   $("googleBtn").onclick=async()=>{if(!db)return;const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});if(error)msg("authMsg",error.message)};
   $("logoutBtn").onclick=async()=>{await db.auth.signOut();location.reload()};
+  $("menuToggle").onclick=openDrawer; $("drawerClose").onclick=closeDrawer; $("drawerBackdrop").onclick=closeDrawer;
+  $("acceptConsent").onclick=saveConsent; $("consentCheck").onchange=e=>$("acceptConsent").disabled=!e.target.checked;
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDrawer()});
   document.querySelectorAll(".nav-btn").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
   document.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>showPage(b.dataset.goto));
   ["regularQty","extraQty","extraDelivered","frozenDelivered"].forEach(id=>$(id).oninput=estimate);
@@ -33,18 +38,37 @@ async function auth(mode){
   const res=mode==="login"?await db.auth.signInWithPassword({email,password}):await db.auth.signUp({email,password});
   if(res.error)return msg("authMsg",res.error.message);
   if(mode==="signup"&&!res.data.session)return msg("authMsg","Cadastro criado. Confirme o e-mail e depois entre.");
-  session=res.data.session; if(session)enterApp();
+  session=res.data.session; if(session)await enterApp();
 }
 async function enterApp(){
-  $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
-  $("userLabel").textContent=session.user.email;$("rolePill").textContent=session.user.email.toLowerCase()===cfg.ADMIN_EMAIL.toLowerCase()?"ADMIN":"USUÁRIO";
+  const meta=session.user.user_metadata||{};
+  const displayName=meta.full_name||meta.name||session.user.email?.split("@")[0]||"Usuário";
+  const avatar=meta.avatar_url||meta.picture||FALLBACK_AVATAR;
+  $("sideName").textContent=displayName;$("topName").textContent=displayName;
+  $("userLabel").textContent=session.user.email||"";
+  [$("sideAvatar"),$("topAvatar")].forEach(img=>{img.src=avatar;img.onerror=()=>{img.src=FALLBACK_AVATAR}});
+  $("rolePill").textContent=(session.user.email||"").toLowerCase()===(cfg.ADMIN_EMAIL||"").toLowerCase()?"ADMIN":"USUÁRIO";
+  const {data:accepted,error}=await db.from("consent_acceptances").select("id").eq("user_id",session.user.id).eq("consent_version",CONSENT_VERSION).maybeSingle();
+  if(error){console.error(error);msg("authMsg","Não foi possível verificar o termo de privacidade. Execute a migração migration_v2.sql no Supabase.");await db.auth.signOut();return}
+  if(!accepted){$("loginView").classList.add("hidden");$("appView").classList.add("hidden");$("consentModal").classList.remove("hidden");return}
+  $("consentModal").classList.add("hidden");$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
   await loadAll();showPage("dashboard");
 }
+async function saveConsent(){
+  if(!$("consentCheck").checked)return;
+  $("acceptConsent").disabled=true;msg("consentMsg","Salvando sua autorização...");
+  const {error}=await db.from("consent_acceptances").insert({user_id:session.user.id,consent_version:CONSENT_VERSION,accepted_at:new Date().toISOString(),terms_text:"SAM GESTÃO: tratamento de dados de identificação, autenticação e registros inseridos para operar a plataforma, conforme texto apresentado na tela de consentimento."});
+  if(error){msg("consentMsg","Não foi possível salvar. Confira se executou migration_v2.sql: "+error.message);$("acceptConsent").disabled=false;return}
+  $("consentModal").classList.add("hidden");$("appView").classList.remove("hidden");await loadAll();showPage("dashboard");
+}
+function openDrawer(){ $("sidebar").classList.add("open");$("drawerBackdrop").classList.add("show");document.body.classList.add("drawer-open"); }
+function closeDrawer(){ $("sidebar")?.classList.remove("open");$("drawerBackdrop")?.classList.remove("show");document.body.classList.remove("drawer-open"); }
+
 function showPage(p){
   document.querySelectorAll(".page").forEach(s=>s.classList.toggle("hidden",s.id!==p));
   document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===p));
   const titles={dashboard:"Visão geral",fechamento:"Fechamento diário",ajustes:"Descontos e ajustes",pagamentos:"Pagamentos",relatorios:"Relatórios",configuracoes:"Configurações"};
-  $("pageTitle").textContent=titles[p]||"SAM GESTÃO";
+  $("pageTitle").textContent=titles[p]||"SAM GESTÃO";closeDrawer();
 }
 async function loadAll(){
   const uid=session.user.id;

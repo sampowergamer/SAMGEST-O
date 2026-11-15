@@ -2,129 +2,77 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <title>SAM GESTÃO</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08172d">
+  <meta name="description" content="SAM Gestão: controle de produção, entregas e financeiro para entregadores de pacotes.">
+  <title>SAM GESTÃO | Controle de entregas</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preload" as="image" href="banner-entregas.webp" fetchpriority="high">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <div id="loginView" class="login-wrap">
-    <div class="login-card">
-      <div class="brand-mark">SAM</div>
-      <h1>SAM GESTÃO</h1>
-      <p class="muted">Controle de produção e financeiro</p>
-      <label>E-mail</label><input id="email" type="email" placeholder="seu@email.com">
-      <label>Senha</label><input id="password" type="password" placeholder="Sua senha">
-      <button id="loginBtn">Entrar</button>
-      <button id="signupBtn" class="secondary">Criar conta</button>
-      <button id="googleBtn" class="google">Entrar com Google</button>
-      <p id="authMsg" class="message"></p>
-      <p class="tiny">Configure primeiro a URL e a chave pública do Supabase em <b>config.js</b>.</p>
-    </div>
+    <section class="login-hero" aria-label="Entregas e logística">
+      <div class="hero-content">
+        <div class="brand-lockup"><span class="brand-mark">SAM</span><span>SAM GESTÃO</span></div>
+        <span class="hero-kicker">SUA ROTINA, SOB CONTROLE</span>
+        <h1>Da primeira coleta ao último pacote.</h1>
+        <p>Organize entregas, acompanhe sua produção e saiba exatamente como está seu financeiro.</p>
+        <div class="hero-points"><span>✓ Produção diária</span><span>✓ Controle de retornos</span><span>✓ Relatórios financeiros</span></div>
+      </div>
+      <div class="hero-shade"></div>
+    </section>
+    <section class="login-side">
+      <div class="login-card">
+        <div class="mobile-brand"><span class="brand-mark">SAM</span><b>SAM GESTÃO</b></div>
+        <span class="eyebrow">BEM-VINDO DE VOLTA</span>
+        <h2>Acesse sua conta</h2>
+        <p class="muted login-subtitle">Entre para acompanhar sua operação.</p>
+        <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" placeholder="seu@email.com">
+        <label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha">
+        <button id="loginBtn" class="primary-btn">Entrar</button>
+        <button id="signupBtn" class="secondary full-btn">Criar conta</button>
+        <div class="login-divider"><span>ou continue com</span></div>
+        <button id="googleBtn" class="google full-btn"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.72 7.18l7.63 5.91c4.45-4.1 7.13-10.14 7.13-17.56z"/><path fill="#FBBC05" d="M10.54 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.2A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.98-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.89l-7.63-5.91c-2.12 1.42-4.84 2.27-8.27 2.27-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Entrar com Google</button>
+        <p id="authMsg" class="message" role="status"></p>
+        <p class="tiny">Ao continuar, você poderá revisar os termos de uso e privacidade no primeiro acesso.</p>
+      </div>
+    </section>
   </div>
 
   <div id="appView" class="app hidden">
-    <aside class="sidebar">
-      <div class="side-brand"><span class="brand-mark small">SAM</span><div><b>SAM GESTÃO</b><small>Controle inteligente</small></div></div>
+    <div id="drawerBackdrop" class="drawer-backdrop"></div>
+    <aside id="sidebar" class="sidebar" aria-label="Menu principal">
+      <div class="side-brand"><span class="brand-mark small">SAM</span><div><b>SAM GESTÃO</b><small>Controle inteligente</small></div><button id="drawerClose" class="icon-btn drawer-close" aria-label="Fechar menu">×</button></div>
       <nav>
-        <button class="nav-btn active" data-page="dashboard">▦ Visão geral</button>
-        <button class="nav-btn" data-page="fechamento">＋ Fechamento diário</button>
-        <button class="nav-btn" data-page="ajustes">− Descontos e ajustes</button>
-        <button class="nav-btn" data-page="pagamentos">R$ Pagamentos</button>
-        <button class="nav-btn" data-page="relatorios">▤ Relatórios</button>
-        <button class="nav-btn" data-page="configuracoes">⚙ Configurações</button>
+        <button class="nav-btn active" data-page="dashboard"><span class="nav-icon">⌂</span> Visão geral</button>
+        <button class="nav-btn" data-page="fechamento"><span class="nav-icon">＋</span> Fechamento diário</button>
+        <button class="nav-btn" data-page="ajustes"><span class="nav-icon">−</span> Descontos e ajustes</button>
+        <button class="nav-btn" data-page="pagamentos"><span class="nav-icon">＄</span> Pagamentos</button>
+        <button class="nav-btn" data-page="relatorios"><span class="nav-icon">▤</span> Relatórios</button>
+        <button class="nav-btn" data-page="configuracoes"><span class="nav-icon">⚙</span> Configurações</button>
       </nav>
-      <div class="side-bottom"><span id="userLabel"></span><button id="logoutBtn" class="logout">Sair</button></div>
+      <div class="side-bottom"><div class="side-user"><img id="sideAvatar" class="avatar" alt="Foto do perfil" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='100%25' height='100%25' fill='%23243b5b'/%3E%3Ctext x='50%25' y='56%25' font-size='26' text-anchor='middle' fill='white'%3EU%3C/text%3E%3C/svg%3E"><span><b id="sideName">Usuário</b><small id="userLabel"></small></span></div><button id="logoutBtn" class="logout">↪ Sair da conta</button></div>
     </aside>
-
     <main class="main">
-      <header class="topbar"><div><span class="eyebrow">PAINEL DE CONTROLE</span><h1 id="pageTitle">Visão geral</h1></div><div class="top-right"><span id="rolePill" class="pill">USUÁRIO</span><span id="todayLabel"></span></div></header>
+      <header class="topbar"><div class="top-title"><button id="menuToggle" class="icon-btn menu-toggle" aria-label="Abrir menu">☰</button><div><span class="eyebrow">PAINEL DE CONTROLE</span><h1 id="pageTitle">Visão geral</h1></div></div><div class="top-right"><div class="top-user"><img id="topAvatar" class="avatar small-avatar" alt="Foto do perfil"><span id="topName">Usuário</span></div><span id="rolePill" class="pill">USUÁRIO</span><span id="todayLabel"></span></div></header>
       <section id="dashboard" class="page">
         <div class="welcome"><div><h2>Resumo da operação</h2><p>Veja sua produção, descontos e valores recebidos.</p></div><div class="date-chip" id="dashDate"></div></div>
-        <div class="stats">
-          <article class="stat"><span>Produção bruta</span><strong id="grossStat">R$ 0,00</strong><small>Valor registrado</small></article>
-          <article class="stat"><span>Descontos</span><strong id="discountStat">R$ 0,00</strong><small>Multas e ajustes</small></article>
-          <article class="stat"><span>Valor líquido</span><strong id="netStat">R$ 0,00</strong><small>Após descontos</small></article>
-          <article class="stat"><span>Recebido</span><strong id="paidStat">R$ 0,00</strong><small>Pagamentos lançados</small></article>
-        </div>
-        <div class="grid-two">
-          <article class="panel"><div class="panel-head"><h3>Produção de hoje</h3><span class="pill green">HOJE</span></div><div class="metric-line"><span>Produtos recebidos</span><b id="todayRegular">0</b></div><div class="metric-line"><span>Avulsos entregues</span><b id="todayExtra">0</b></div><div class="metric-line"><span>Congelados entregues</span><b id="todayFrozen">0</b></div><div class="metric-line total"><span>Valor do dia</span><b id="todayValue">R$ 0,00</b></div></article>
-          <article class="panel"><div class="panel-head"><h3>Saldo a receber</h3><span class="pill">ACUMULADO</span></div><div class="big-number" id="balanceStat">R$ 0,00</div><p class="muted">Produção líquida menos pagamentos registrados.</p><button class="secondary" data-goto="relatorios">Ver relatórios</button></article>
-        </div>
+        <div class="stats"><article class="stat"><span>Produção bruta</span><strong id="grossStat">R$ 0,00</strong><small>Valor registrado</small></article><article class="stat"><span>Descontos</span><strong id="discountStat">R$ 0,00</strong><small>Multas e ajustes</small></article><article class="stat"><span>Valor líquido</span><strong id="netStat">R$ 0,00</strong><small>Após descontos</small></article><article class="stat"><span>Recebido</span><strong id="paidStat">R$ 0,00</strong><small>Pagamentos lançados</small></article></div>
+        <div class="grid-two"><article class="panel"><div class="panel-head"><h3>Produção de hoje</h3><span class="pill green">HOJE</span></div><div class="metric-line"><span>Produtos recebidos</span><b id="todayRegular">0</b></div><div class="metric-line"><span>Avulsos entregues</span><b id="todayExtra">0</b></div><div class="metric-line"><span>Congelados entregues</span><b id="todayFrozen">0</b></div><div class="metric-line total"><span>Valor do dia</span><b id="todayValue">R$ 0,00</b></div></article><article class="panel"><div class="panel-head"><h3>Saldo a receber</h3><span class="pill">ACUMULADO</span></div><div class="big-number" id="balanceStat">R$ 0,00</div><p class="muted">Produção líquida menos pagamentos registrados.</p><button class="secondary" data-goto="relatorios">Ver relatórios</button></article></div>
         <article class="panel"><div class="panel-head"><h3>Últimos fechamentos</h3><button class="secondary" data-goto="fechamento">Novo fechamento</button></div><div class="table-wrap"><table><thead><tr><th>Data</th><th>Recebidos</th><th>Avulsos</th><th>Congelados</th><th>Total</th></tr></thead><tbody id="recentRows"><tr><td colspan="5">Carregando...</td></tr></tbody></table></div></article>
       </section>
-
-      <section id="fechamento" class="page hidden">
-        <div class="section-intro"><h2>Fechamento diário</h2><p>Registre a produção e as entregas realizadas.</p></div>
-        <div class="form-grid">
-          <article class="panel form-panel">
-            <h3>Registrar produção</h3>
-            <label>Data do fechamento</label><input id="workDate" type="date">
-            <div class="field-row"><div><label>Produtos recebidos</label><input id="regularQty" type="number" min="0" value="0"></div><div><label>Avulsos recebidos</label><input id="extraQty" type="number" min="0" value="0"></div></div>
-            <div class="field-row"><div><label>Avulsos entregues</label><input id="extraDelivered" type="number" min="0" value="0"></div><div><label>Congelados entregues hoje</label><input id="frozenDelivered" type="number" min="0" value="0"></div></div>
-            <label>Observações</label><textarea id="closingNotes" rows="3" placeholder="Ex.: rota, região ou observações"></textarea>
-            <div class="calc-box"><span>Valor estimado do dia</span><strong id="closingEstimate">R$ 0,00</strong><small>Congelados são registrados com vínculo ao dia de origem, sem duplicar produção.</small></div>
-            <button id="saveClosing">Salvar fechamento</button><p id="closingMsg" class="message"></p>
-          </article>
-          <article class="panel form-panel">
-            <h3>Registrar retorno congelado</h3>
-            <p class="muted">Informe a quantidade que voltou sem entrega. Ela fica ligada à data original e poderá ser tentada novamente.</p>
-            <label>Data original da produção</label><input id="originDate" type="date">
-            <label>Quantidade que voltou</label><input id="frozenReturned" type="number" min="1" value="1">
-            <label>Observação</label><input id="frozenNote" placeholder="Ex.: cliente ausente">
-            <button id="saveFrozen" class="secondary">Registrar retorno</button><p id="frozenMsg" class="message"></p>
-            <div class="notice">A entrega de congelado não cria nova produção. O sistema mantém a origem para evitar pagamento em duplicidade.</div>
-          </article>
-        </div>
-        <article class="panel"><h3>Histórico de congelados pendentes</h3><div class="table-wrap"><table><thead><tr><th>Data de origem</th><th>Quantidade pendente</th><th>Observação</th></tr></thead><tbody id="frozenRows"></tbody></table></div></article>
-      </section>
-
-      <section id="ajustes" class="page hidden">
-        <div class="section-intro"><h2>Descontos e ajustes</h2><p>Multas, produtos perdidos, avarias, adiantamentos e outros lançamentos.</p></div>
-        <article class="panel form-panel narrow">
-          <label>Data</label><input id="adjustDate" type="date">
-          <label>Tipo</label><select id="adjustType"><option value="multa">Multa</option><option value="perda">Produto perdido/avariado</option><option value="adiantamento">Dinheiro emprestado/adiantamento</option><option value="outro">Outro desconto</option></select>
-          <label>Descrição</label><input id="adjustDesc" placeholder="Descreva o motivo">
-          <label>Valor (R$)</label><input id="adjustAmount" type="number" min="0.01" step="0.01">
-          <button id="saveAdjustment">Salvar ajuste</button><p id="adjustMsg" class="message"></p>
-        </article>
-        <article class="panel"><h3>Lançamentos recentes</h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Valor</th></tr></thead><tbody id="adjustRows"></tbody></table></div></article>
-      </section>
-
-      <section id="pagamentos" class="page hidden">
-        <div class="section-intro"><h2>Pagamentos recebidos</h2><p>Registre cada valor que entrou na sua conta ou foi pago em dinheiro.</p></div>
-        <article class="panel form-panel narrow">
-          <label>Data do recebimento</label><input id="paymentDate" type="date">
-          <label>Valor recebido (R$)</label><input id="paymentAmount" type="number" min="0.01" step="0.01">
-          <label>Descrição / referência</label><input id="paymentDesc" placeholder="Ex.: pagamento da quinzena">
-          <button id="savePayment">Registrar pagamento</button><p id="paymentMsg" class="message"></p>
-        </article>
-        <article class="panel"><h3>Histórico de pagamentos</h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr></thead><tbody id="paymentRows"></tbody></table></div></article>
-      </section>
-
-      <section id="relatorios" class="page hidden">
-        <div class="section-intro"><h2>Relatórios</h2><p>Consulte períodos e confira produção, descontos e recebimentos.</p></div>
-        <article class="panel">
-          <div class="field-row report-filters"><div><label>Data inicial</label><input id="reportStart" type="date"></div><div><label>Data final</label><input id="reportEnd" type="date"></div><div class="filter-actions"><button id="runReport">Gerar relatório</button></div></div>
-          <div class="stats compact"><article class="stat"><span>Produção bruta</span><strong id="reportGross">R$ 0,00</strong></article><article class="stat"><span>Descontos</span><strong id="reportDiscount">R$ 0,00</strong></article><article class="stat"><span>Líquido do período</span><strong id="reportNet">R$ 0,00</strong></article><article class="stat"><span>Pagamentos no período</span><strong id="reportPaid">R$ 0,00</strong></article></div>
-          <div class="report-actions"><button id="exportCsv" class="secondary">Exportar CSV (Excel)</button><span id="reportMsg" class="muted"></span></div>
-        </article>
-        <article class="panel"><h3>Fechamentos do período</h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Recebidos</th><th>Avulsos entregues</th><th>Valor</th></tr></thead><tbody id="reportRows"></tbody></table></div></article>
-      </section>
-
-      <section id="configuracoes" class="page hidden">
-        <div class="section-intro"><h2>Configurações</h2><p>Defina os valores por unidade. As alterações valem para novos fechamentos.</p></div>
-        <article class="panel form-panel narrow">
-          <label>Valor por produto recebido (R$)</label><input id="rateRegular" type="number" min="0" step="0.01">
-          <label>Valor por avulso (R$)</label><input id="rateExtra" type="number" min="0" step="0.01">
-          <label>Valor por congelado entregue (R$)</label><input id="rateFrozen" type="number" min="0" step="0.01">
-          <button id="saveRates">Salvar valores</button><p id="ratesMsg" class="message"></p>
-          <div class="notice">Valor inicial do avulso: R$ 4,00. Congelados são pagos conforme a regra definida pela sua operação, mas sempre preservam a data de origem.</div>
-        </article>
-      </section>
+      <section id="fechamento" class="page hidden"><div class="section-intro"><h2>Fechamento diário</h2><p>Registre a produção e as entregas realizadas.</p></div><div class="form-grid"><article class="panel form-panel"><h3>Registrar produção</h3><label>Data do fechamento</label><input id="workDate" type="date"><div class="field-row"><div><label>Produtos recebidos</label><input id="regularQty" type="number" min="0" value="0"></div><div><label>Avulsos recebidos</label><input id="extraQty" type="number" min="0" value="0"></div></div><div class="field-row"><div><label>Avulsos entregues</label><input id="extraDelivered" type="number" min="0" value="0"></div><div><label>Congelados entregues hoje</label><input id="frozenDelivered" type="number" min="0" value="0"></div></div><label>Observações</label><textarea id="closingNotes" rows="3" placeholder="Ex.: rota, região ou observações"></textarea><div class="calc-box"><span>Valor estimado do dia</span><strong id="closingEstimate">R$ 0,00</strong><small>Congelados preservam a data original para evitar pagamento em duplicidade.</small></div><button id="saveClosing">Salvar fechamento</button><p id="closingMsg" class="message"></p></article><article class="panel form-panel"><h3>Registrar retorno congelado</h3><p class="muted">Informe a quantidade que voltou sem entrega. Ela fica ligada à data original.</p><label>Data original da produção</label><input id="originDate" type="date"><label>Quantidade que voltou</label><input id="frozenReturned" type="number" min="1" value="1"><label>Observação</label><input id="frozenNote" placeholder="Ex.: cliente ausente"><button id="saveFrozen" class="secondary">Registrar retorno</button><p id="frozenMsg" class="message"></p><div class="notice">A baixa automática por lote ainda não está implementada nesta versão.</div></article></div><article class="panel"><h3>Histórico de congelados pendentes</h3><div class="table-wrap"><table><thead><tr><th>Data de origem</th><th>Quantidade pendente</th><th>Observação</th></tr></thead><tbody id="frozenRows"></tbody></table></div></article></section>
+      <section id="ajustes" class="page hidden"><div class="section-intro"><h2>Descontos e ajustes</h2><p>Multas, produtos perdidos, avarias, adiantamentos e outros lançamentos.</p></div><article class="panel form-panel narrow"><label>Data</label><input id="adjustDate" type="date"><label>Tipo</label><select id="adjustType"><option value="multa">Multa</option><option value="perda">Produto perdido/avariado</option><option value="adiantamento">Dinheiro emprestado/adiantamento</option><option value="outro">Outro desconto</option></select><label>Descrição</label><input id="adjustDesc" placeholder="Descreva o motivo"><label>Valor (R$)</label><input id="adjustAmount" type="number" min="0.01" step="0.01"><button id="saveAdjustment">Salvar ajuste</button><p id="adjustMsg" class="message"></p></article><article class="panel"><h3>Lançamentos recentes</h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Valor</th></tr></thead><tbody id="adjustRows"></tbody></table></div></article></section>
+      <section id="pagamentos" class="page hidden"><div class="section-intro"><h2>Pagamentos recebidos</h2><p>Registre cada valor que entrou na sua conta ou foi pago em dinheiro.</p></div><article class="panel form-panel narrow"><label>Data do recebimento</label><input id="paymentDate" type="date"><label>Valor recebido (R$)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Descrição / referência</label><input id="paymentDesc" placeholder="Ex.: pagamento da quinzena"><button id="savePayment">Registrar pagamento</button><p id="paymentMsg" class="message"></p></article><article class="panel"><h3>Histórico de pagamentos</h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr></thead><tbody id="paymentRows"></tbody></table></div></article></section>
+      <section id="relatorios" class="page hidden"><div class="section-intro"><h2>Relatórios</h2><p>Consulte períodos e confira produção, descontos e recebimentos.</p></div><article class="panel"><div class="field-row report-filters"><div><label>Data inicial</label><input id="reportStart" type="date"></div><div><label>Data final</label><input id="reportEnd" type="date"></div><div class="filter-actions"><button id="runReport">Gerar relatório</button></div></div><div class="stats compact"><article class="stat"><span>Produção bruta</span><strong id="reportGross">R$ 0,00</strong></article><article class="stat"><span>Descontos</span><strong id="reportDiscount">R$ 0,00</strong></article><article class="stat"><span>Líquido do período</span><strong id="reportNet">R$ 0,00</strong></article><article class="stat"><span>Pagamentos no período</span><strong id="reportPaid">R$ 0,00</strong></article></div><div class="report-actions"><button id="exportCsv" class="secondary">Exportar CSV (Excel)</button><span id="reportMsg" class="muted"></span></div></article><article class="panel"><h3>Fechamentos do período</h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Recebidos</th><th>Avulsos entregues</th><th>Valor</th></tr></thead><tbody id="reportRows"></tbody></table></div></article></section>
+      <section id="configuracoes" class="page hidden"><div class="section-intro"><h2>Configurações</h2><p>Defina os valores por unidade. As alterações valem para novos fechamentos.</p></div><article class="panel form-panel narrow"><label>Valor por produto recebido (R$)</label><input id="rateRegular" type="number" min="0" step="0.01"><label>Valor por avulso (R$)</label><input id="rateExtra" type="number" min="0" step="0.01"><label>Valor por congelado entregue (R$)</label><input id="rateFrozen" type="number" min="0" step="0.01"><button id="saveRates">Salvar valores</button><p id="ratesMsg" class="message"></p><div class="notice">Valor inicial do avulso: R$ 4,00. Congelados seguem a regra definida na operação e preservam a data de origem.</div></article></section>
     </main>
+  </div>
+
+  <div id="consentModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+    <div class="consent-card"><span class="eyebrow">PRIVACIDADE E TRANSPARÊNCIA</span><h2 id="consentTitle">Antes de começar</h2><p>Para oferecer os recursos do SAM GESTÃO, precisamos tratar alguns dados associados à sua conta e às informações que você registrar.</p><div class="consent-scroll"><h3>Quais dados são utilizados?</h3><p>Dados básicos de identificação da conta, como nome, e-mail e foto de perfil fornecidos pelo Google quando você escolhe esse método de acesso; além de registros de produção, entregas, ajustes e pagamentos que você inserir.</p><h3>Para quais finalidades?</h3><p>Autenticar seu acesso, exibir seu perfil, salvar seus lançamentos, gerar relatórios e proteger o funcionamento da plataforma.</p><h3>Compartilhamento e proteção</h3><p>Os dados são armazenados na infraestrutura Supabase utilizada pelo responsável pelo SAM GESTÃO. O acesso aos registros deve ser limitado por conta, mediante autenticação e políticas de segurança. Não autorize o uso de dados de terceiros sem permissão.</p><h3>Seus direitos</h3><p>Você pode solicitar informações, correção ou exclusão de dados ao responsável pela plataforma. A aceitação não autoriza divulgação pública dos seus registros.</p><h3>Importante</h3><p>Este texto é uma base inicial de transparência e não substitui uma revisão jurídica nem uma política de privacidade completa com identificação e contato do controlador, prazos de retenção e demais informações aplicáveis.</p></div><label class="consent-check"><input id="consentCheck" type="checkbox"><span>Li e concordo com o tratamento dos dados descrito acima para utilizar o SAM GESTÃO.</span></label><button id="acceptConsent" class="primary-btn" disabled>Confirmar e continuar</button><p id="consentMsg" class="message"></p></div>
   </div>
   <script src="config.js"></script>
   <script src="app.js"></script>
