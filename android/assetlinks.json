@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "br.com.samgestao.app",
+    "sha256_cert_fingerprints": [
+      "2A:63:92:15:67:08:79:94:CE:10:A2:BE:BB:EE:73:A6:19:21:DA:8F:8B:CC:98:F1:2C:F7:5E:28:36:FE:F7:20"
+    ]
+  }
+}]

@@ -32,7 +32,7 @@ function mock(overrides={}){
    '/users/me':{id:77},'/preapproval/sub123':subscription,
    '/preapproval/sub123 PUT':{...subscription,status:'cancelled'},
    '/authorized_payments/456':invoice,'/authorized_payments/search':{results:[invoice]},
-   '/v1/payments/789':payment,'/preapproval/search':{results:[]},'/preapproval POST':{...subscription,status:'pending'}
+   '/v1/payments/789':payment,'/preapproval/search':{results:[]},'/preapproval POST':q=>({...subscription,status:'pending',auto_recurring:q.body.auto_recurring})
   };
   const item=Object.hasOwn(overrides,route)?overrides[route]:defaults[route];
   if(item===undefined)throw new Error('Unhandled route '+route);
@@ -111,7 +111,7 @@ test('duas solicitações simultâneas não criam outra assinatura',async()=>{
 });
 test('checkout pendente conserva o preço contratado após mudança da oferta',async()=>{
  const m=mock({'/rest/v1/sam22_platform_settings':[{monthly_price:30,billing_enabled:true,billing_provider:'mercadopago'}],
-  '/rest/v1/sam22_checkouts':[{...checkout,status:'pending'}],'/preapproval/sub123':{...subscription,status:'pending'},
+  '/rest/v1/sam22_checkouts':[{...checkout,status:'pending'}],'/preapproval/sub123':{...subscription,status:'pending',auto_recurring:{...subscription.auto_recurring,start_date:new Date(Date.now()+31*86400000).toISOString()}},
   '/rest/v1/rpc/sam22_reserve_checkout POST':{checkout:{...checkout,status:'pending'},busy:false}});
  const res=await makeHandler('billing',env,m.fetch)(request({action:'checkout',cycle_days:30,expected_price:25,accepted:true}));
  assert.equal(res.statusCode,200);assert.equal(JSON.parse(res.body).checkout_url,subscription.init_point);
@@ -185,7 +185,7 @@ test('R$ 14,90, e-mail da conta e primeira cobrança após o maior prazo',async(
  '/rest/v1/sam22_checkouts':q=>q.url.searchParams.has('id')?[held]:[],
  '/rest/v1/rpc/sam22_access_status POST':{paid_until:until,trial_ends_at:new Date(Date.now()+86400000).toISOString()},
  '/rest/v1/rpc/sam22_reserve_checkout POST':{checkout:held,busy:false},
- '/preapproval POST':{...subscription,status:'pending',auto_recurring:{...subscription.auto_recurring,transaction_amount:amount}}});
+ '/preapproval POST':{...subscription,status:'pending',auto_recurring:{...subscription.auto_recurring,transaction_amount:amount,start_date:until}}});
  const r=await makeHandler('billing',env,m.fetch)(request({action:'checkout',expected_price:14.90,accepted:true,cycle_days:30}));
  assert.equal(r.statusCode,200);const created=m.calls.find(x=>x.url.pathname==='/preapproval');
  assert.deepEqual(created.body.auto_recurring,{frequency:30,frequency_type:'days',transaction_amount:14.90,currency_id:'BRL',start_date:until});
@@ -200,7 +200,7 @@ test('estorno de pagamento vinculado chega mesmo após sair da busca por fatura'
 });
 test('GET público do webhook identifica apenas a versão instalada',async()=>{
  const r=await makeHandler('webhook',{} )({httpMethod:'GET'});
- assert.deepEqual(JSON.parse(r.body),{service:'SAM Gestão',version:'2.3.0',method:'POST'});
+ assert.deepEqual(JSON.parse(r.body),{service:'SAM Gestão',version:'2.3.1',method:'POST'});
 });
 test('reserva e autenticação usam corretamente a chave de servidor e o token do usuário',async()=>{
  const m=mock(),secret='sb_secret_local_fixture';
@@ -208,4 +208,37 @@ test('reserva e autenticação usam corretamente a chave de servidor e o token d
  assert.equal(r.statusCode,200);
  assert.equal(m.calls.find(x=>x.url.pathname.endsWith('sam22_checkouts')).options.headers.Authorization,undefined);
  assert.equal(m.calls.find(x=>x.url.pathname.endsWith('sam22_access_status')).options.headers.Authorization,'Bearer verified-user-token');
+});
+for(const [channel,destination] of [['web','/?subscription=returned'],['android','/android/pagamento/'],['https://outro.invalid','/?subscription=returned']]){
+ test('retorno do checkout fica restrito ao SAM Gestão no canal '+channel,async()=>{
+  const m=mock({'/rest/v1/rpc/sam22_reserve_checkout POST':{checkout:{...checkout,mp_preapproval_id:null,status:'creating'},busy:false}});
+  const r=await makeHandler('billing',env,m.fetch)(request({action:'checkout',expected_price:25,cycle_days:30,accepted:true,channel}));
+  assert.equal(r.statusCode,200);
+  assert.equal(m.calls.find(x=>x.url.pathname==='/preapproval').body.back_url,env.APP_URL+destination);
+ });
+}
+test('programa em breve bloqueia configuração mesmo por versões antigas',async()=>{
+ const m=mock({'/rest/v1/sam22_owners':[{user_id:uid}]});
+ const r=await makeHandler('billing',env,m.fetch)(request({action:'referral-settings',enabled:true}));
+ assert.equal(r.statusCode,403);
+ assert.equal(m.calls.some(x=>x.url.pathname.includes('configure_referrals')),false);
+});
+
+for (const retained of [true,false]) for (const start_date of [undefined, '2020-01-01T00:00:00Z']) {
+ test('preserva teste grátis se provedor omitir ou antecipar a data, pendente='+retained+' inicio='+start_date, async()=>{
+   const pending={...subscription,status:'pending',auto_recurring:{...subscription.auto_recurring,start_date}};
+   const held=retained?{...checkout,status:'pending'}:{...checkout,status:'creating',mp_preapproval_id:null};
+   const m=mock({'/rest/v1/rpc/sam22_reserve_checkout POST':{checkout:held,busy:false},'/preapproval/sub123':pending,'/preapproval POST':pending});
+   const r=await makeHandler('billing',env,m.fetch)(request({action:'checkout',expected_price:25,cycle_days:30,accepted:true,channel:'web'}));
+   assert.equal(r.statusCode,409);
+   assert.equal(JSON.parse(r.body).checkout_url,undefined);
+   assert.match(r.body,/primeira cobrança/);
+ });
+}
+test('acesso vencido permite assinar sem data de início futura',async()=>{
+ const m=mock({'/rest/v1/rpc/sam22_reserve_checkout POST':{checkout:{...checkout,mp_preapproval_id:null,status:'creating'},busy:false},
+ '/rest/v1/rpc/sam22_access_status POST':{trial_ends_at:'2020-01-01T00:00:00Z'}});
+ const r=await makeHandler('billing',env,m.fetch)(request({action:'checkout',expected_price:25,cycle_days:30,accepted:true,channel:'android'}));
+ assert.equal(r.statusCode,200);
+ assert.equal(m.calls.find(x=>x.url.pathname==='/preapproval').body.auto_recurring.start_date,undefined);
 });

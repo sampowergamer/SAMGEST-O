@@ -8,6 +8,7 @@ const FALLBACK_AVATAR="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 const cfg=window.SAM_CONFIG||{};
 function msg(id,t){if($(id))$(id).textContent=t||""}
 function init(){
+  if(window.samReturningToAndroid)return;
   if(!cfg.SUPABASE_URL || cfg.SUPABASE_URL.includes("COLE_AQUI") || !cfg.SUPABASE_ANON_KEY || cfg.SUPABASE_ANON_KEY.includes("COLE_AQUI")) msg("authMsg","Configure config.js com a URL e a chave anon do Supabase para começar.");
   else db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
   ["workDate","originDate","frozenReceivedDate","adjustDate","paymentDate"].forEach(id=>{if($(id))$(id).value=today()});
@@ -20,7 +21,9 @@ function init(){
 }
 function bind(){
   $("loginBtn").onclick=()=>auth("login");$("signupBtn").onclick=()=>auth("signup");
-  $("googleBtn").onclick=async()=>{if(!db)return;const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});if(error)msg("authMsg",error.message)};
+  $("googleBtn").onclick=async()=>{if(!db)return;
+    try{sessionStorage.removeItem('sam-android-inicio-v1')}catch{}
+    const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+"/"}});if(error)msg("authMsg",error.message)};
   $("logoutBtn").onclick=async()=>{await db.auth.signOut();location.reload()};
   $("menuToggle").onclick=openDrawer;$("drawerClose").onclick=closeDrawer;$("drawerBackdrop").onclick=closeDrawer;
   $("acceptConsent").onclick=saveConsent;$("consentCheck").onchange=e=>$("acceptConsent").disabled=!e.target.checked;
@@ -70,7 +73,7 @@ function openDrawer(){$("sidebar").classList.add("open");$("drawerBackdrop").cla
 function closeDrawer(){$("sidebar")?.classList.remove("open");$("drawerBackdrop")?.classList.remove("show");document.body.classList.remove("drawer-open")}
 function showPage(p){
   document.querySelectorAll(".page").forEach(s=>s.classList.toggle("hidden",s.id!==p));document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===p));
-  const titles={dashboard:"Visão geral",fechamento:"Fechamento diário",ajustes:"Descontos e ajustes",pagamentos:"Pagamentos",relatorios:"Relatórios",configuracoes:"Configurações","gestao-adicional":"Gestão adicional",assinatura:"Minha assinatura",administracao:"Administração",indicacoes:"Indique e ganhe"};$("pageTitle").textContent=titles[p]||"SAM GESTÃO";closeDrawer();window.Sam22?.onPage(p);window.Sam23?.onPage(p);
+  const titles={dashboard:"Visão geral",fechamento:"Fechamento diário",ajustes:"Descontos e ajustes",pagamentos:"Pagamentos",relatorios:"Relatórios",configuracoes:"Configurações","gestao-adicional":"Gestão adicional",assinatura:"Minha assinatura",administracao:"Administração"};$("pageTitle").textContent=titles[p]||"SAM GESTÃO";closeDrawer();window.Sam22?.onPage(p);window.Sam23?.onPage(p);
 }
 async function loadAll(){
   const uid=session.user.id;

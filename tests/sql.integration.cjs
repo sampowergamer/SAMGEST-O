@@ -29,8 +29,11 @@ const alice='11111111-1111-4111-8111-111111111111',bob='22222222-2222-4222-8222-
  await db.exec(fs.readFileSync(path.join(root,'migration_v2.sql'),'utf8'));
  await db.exec(fs.readFileSync(path.join(root,'migration_v2_1.sql'),'utf8'));
  // Mesma atualização que será entregue ao site 2.1, em transação isolada.
- const installBase=fs.readFileSync(path.join(root,'ATUALIZAR-SAM-Gestao-2.3.0.sql'),'utf8').replace(/^commit;$/m,'');
+ const installBase=fs.readFileSync(path.join(root,'ATUALIZAR-SAM-Gestao-2.3.1.sql'),'utf8').replace(/^commit;$/m,'');
  await db.exec(installBase);
+ ok(await value('select release_version from public.sam22_platform_settings')==='2.3.1','Versão web 2.3.1');
+ ok(!await value('select enabled from public.sam23_referral_settings'),'Indicações em breve');
+ ok(!await value("select has_function_privilege('authenticated','public.sam23_claim_referral(text)','EXECUTE')"),'Convites desativados no banco');
  const prodBase=(await sql('select billing_provider,monthly_price,billing_enabled from public.sam22_platform_settings')).rows[0];
  ok(prodBase.billing_provider==='mercadopago'&&Number(prodBase.monthly_price)===14.90&&!prodBase.billing_enabled,'Atualiza 2.1 sem ativar cobrança por engano');
  await sql("select public.sam25_configure_mp($1,14.9,true,'Plano de teste')",[owner]);
@@ -172,7 +175,7 @@ const alice='11111111-1111-4111-8111-111111111111',bob='22222222-2222-4222-8222-
  ok(await value('select subscription_title from public.sam22_platform_settings')==='Meu plano de entregas','Reexecutar migração mantém título escolhido');
  const afterTitles=await value("select jsonb_build_object('members',(select jsonb_agg(x) from public.sam22_memberships x),'attempts',(select jsonb_agg(x) from public.sam21_delivery_attempts x),'rewards',(select jsonb_agg(x) from public.sam23_referral_rewards x))");
  assert.deepEqual(afterTitles,beforeTitles);checks++;
- const install=fs.readFileSync(path.join(root,'ATUALIZAR-SAM-Gestao-2.3.0.sql'),'utf8');
+ const install=fs.readFileSync(path.join(root,'ATUALIZAR-SAM-Gestao-2.3.1.sql'),'utf8');
  const migrate=fs.readFileSync(path.join(root,'migration_v2_3_0_mercadopago.sql'),'utf8');
  const savedTrial=await value('select trial_ends_at::text from public.sam22_memberships where user_id=$1',[bob]);
  await db.exec(migrate);
@@ -183,7 +186,7 @@ const alice='11111111-1111-4111-8111-111111111111',bob='22222222-2222-4222-8222-
  await admin();
  await rejects(()=>sql("select public.sam25_configure_mp($1,18,true,'Teste')",[alice]),/exclusivo/);
  await sql("select public.sam25_configure_mp($1,19.9,true,'Plano de entregas')",[owner]);
- await db.exec(install);
+ await db.exec(migrate);
  ok(Number(await value('select monthly_price from public.sam22_platform_settings'))===19.9,'Reaplicar o pacote preserva o valor escolhido');
  ok(savedTrial===await value('select trial_ends_at::text from public.sam22_memberships where user_id=$1',[bob]),'Mantém o prazo original');
  await sql("select public.sam25_configure_mp($1,14.9,true,'SAM Gestão')",[owner]);
@@ -213,7 +216,13 @@ const alice='11111111-1111-4111-8111-111111111111',bob='22222222-2222-4222-8222-
  ok(await value('select public.sam22_can_write($1)',[client]),'Pagamento aprovado libera conta');
  await sql("update public.sam22_checkouts set status='cancelled' where id=$1",[ck]);
  ok(await value('select public.sam22_can_write($1)',[client]),'Cancelamento mantém acesso já pago');
+ const existingRewards=await value('select count(*)::int from public.sam23_referral_rewards');
  await db.exec(install);
+ await db.exec(install);
+ ok(await value('select count(*)::int from public.sam23_referral_rewards')===existingRewards,'Recompensas anteriores preservadas');
+ ok(!await value('select enabled from public.sam23_referral_settings'),'Reaplicar mantém convites pausados');
+ await as(client);await rejects(()=>sql("select public.sam23_claim_referral('qualquer')"),/permission denied/);
+ await admin();
  ok(await value('select public.sam22_can_write($1)',[client]),'Pacote preserva pagamentos anteriores');
  await as(owner);ok((await value("select public.sam23_admin_users('mp@example.test',0)")).users[0].subscription_status==='cancelled','ADM consulta estado do Mercado Pago');
  await admin();

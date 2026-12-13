@@ -71,10 +71,9 @@
     await window.Sam23?.onEntered();
     if(state.timer)clearInterval(state.timer);
     state.timer=setInterval(()=>{if(!document.hidden&&session)refreshAccess(false);},60000);
-    if(state.access&&!state.access.release_seen)showRelease();
     if(new URLSearchParams(location.search).get('subscription')==='returned'){
-      history.replaceState(null,'',location.pathname+location.hash);showPage('assinatura');await syncSubscription();
-    }
+      history.replaceState(null,'',location.pathname+location.hash);state.syncOnReturn=true;showPage('assinatura');state.syncOnReturn=false;await syncSubscription();
+    }else if(state.access&&!state.access.release_seen)showRelease();
   }
   async function refreshAccess(withBackend=true){
     if(!db||!session)return;
@@ -204,7 +203,7 @@
   async function subscribe(){
     if(!$('subscriptionConsent').checked)return;
     await busy('subscribeBtn','subscriptionMsg',async()=>{
-      const result=await billingRequest({action:'checkout',accepted:true,cycle_days:30,expected_price:offer(state.access)});
+      const result=await billingRequest({action:'checkout',channel:'web',accepted:true,cycle_days:30,expected_price:offer(state.access)});
       const url=new URL(result.checkout_url);
       if(url.protocol!=='https:'||!['www.mercadopago.com.br','mercadopago.com.br'].includes(url.hostname)||url.port||url.username||url.password)throw new Error('Link de pagamento inválido.');
       location.assign(url.href);
@@ -358,7 +357,7 @@
   }
   function onPage(page){
     if(page==='gestao-adicional')loadAdditional();
-    if(page==='assinatura')refreshAccess();
+    if(page==='assinatura'&&!state.syncOnReturn)refreshAccess();
     applyWriteState();
   }
   window.Sam22={onEntered,onPage,applyWriteState};

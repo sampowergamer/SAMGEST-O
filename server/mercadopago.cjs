@@ -98,6 +98,14 @@ function createService(env = process.env, request = global.fetch) {
       throw new PublicError(409,'A assinatura precisa ser conferida pelo responsável.', 'subscription_mismatch');
     }
   }
+  // Só entrega o link ao cliente se o provedor respeitar o prazo já concedido.
+  function checkStart(p, until) {
+    if (until <= Date.now()) return;
+    const scheduled = [p.auto_recurring?.start_date, p.next_payment_date]
+      .filter(Boolean).map(value=>Date.parse(value));
+    if (!scheduled.length || scheduled.some(t=>!Number.isFinite(t) || t < Math.floor(until/1000)*1000))
+      throw new PublicError(409,'O Mercado Pago ainda não confirmou a data da primeira cobrança. Seu prazo está garantido. Tente novamente ao fim do período atual.','unconfirmed_start');
+  }
   async function acceptPreapproval(p) {
     if (!uuid(String(p.external_reference))) return null;
     const checkout=await one('sam22_checkouts','id=eq.' + p.external_reference);
@@ -179,12 +187,7 @@ function createService(env = process.env, request = global.fetch) {
       return status(jwt,user);
     }
     const b=bodyOf(event);
-    if(b.action==='referral-settings'||b.action==='referral-paid'){
-      await requireOwner(user);
-      if(b.action==='referral-settings')await rpc('sam24_configure_referrals',{p_enabled:b.enabled,p_reward:Number(b.reward),p_title:b.title},jwt);
-      else await rpc('sam23_mark_referral_paid',{p_reward:b.reward_id},jwt);
-      return {ok:true};
-    }
+    if(b.action==='referral-settings'||b.action==='referral-paid')throw new PublicError(403,'Indique e ganhe estará disponível em breve.');
     if (b.action==='settings') {
       await requireOwner(user);
       const price=b.monthly_price;
@@ -215,32 +218,35 @@ function createService(env = process.env, request = global.fetch) {
       if (reservation.busy) throw new PublicError(409,'Sua assinatura está sendo preparada. Aguarde um minuto e tente novamente.');
       if (checkout.consent_version!=='mp-30d-v1'||Number(checkout.amount)!==price||checkout.user_id!==user.id)
         throw new PublicError(409,'Atualize a tela e confira o plano antes de continuar.');
+      const membership=await rpc('sam22_access_status',{},jwt);
+      const until=Math.max(Date.parse(membership.trial_ends_at)||0,Date.parse(membership.paid_until)||0);
       if (checkout.mp_preapproval_id) {
-        const current=await acceptPreapproval(await mp('/preapproval/' + encodeURIComponent(checkout.mp_preapproval_id)));
+        const existing=await mp('/preapproval/' + encodeURIComponent(checkout.mp_preapproval_id));
+        const current=await acceptPreapproval(existing);
         if (current.status === 'authorized') throw new PublicError(409,'Você já possui uma assinatura autorizada. Use Atualizar situação para conferir o pagamento.');
         if (current.status === 'paused') throw new PublicError(409,'Sua assinatura está pausada no Mercado Pago. Cancele a assinatura anterior antes de criar outra.');
         if (current.status !== 'pending' || !validCheckoutURL(current.checkout_url)) throw new PublicError(409,'A situação foi atualizada. Atualize a tela antes de continuar.');
+        checkStart(existing,until);
         return {checkout_url:current.checkout_url};
       }
       // Recupera uma criação que tenha sido concluída no provedor antes de uma queda de rede.
       const recovered=await mp('/preapproval/search?external_reference=' + checkout.id + '&limit=5');
       let p=(recovered.results || []).find(p => String(p.external_reference) === checkout.id && p.status !== 'cancelled');
       if (!p) {
-        const membership=await rpc('sam22_access_status',{},jwt);
         const auto={frequency:30,frequency_type:'days',transaction_amount:Number(checkout.amount),currency_id:'BRL'};
-        const until=Math.max(Date.parse(membership.trial_ends_at)||0,Date.parse(membership.paid_until)||0);
         if (until>Date.now()) {
           if (until-Date.now()<60000) throw new PublicError(409,'O prazo atual termina em instantes. Aguarde um minuto para assinar.');
           auto.start_date=new Date(until).toISOString();
         }
         p=await mp('/preapproval',{method:'POST',headers:{'X-Idempotency-Key':checkout.id},body:JSON.stringify({
           reason:(settings.subscription_title||'SAM Gestão • Plano de 30 dias').slice(0,60),external_reference:checkout.id,payer_email:user.email,
-          auto_recurring:auto,back_url:c.appUrl + '/?subscription=returned',status:'pending'
+          auto_recurring:auto,back_url:c.appUrl + (b.channel==='android'?'/android/pagamento/':'/?subscription=returned'),status:'pending'
         })});
       }
       await checkPreapproval(p,checkout);
       if (!await acceptPreapproval(p) || p.status!=='pending')throw new PublicError(409,'Confira a situação da assinatura antes de continuar.');
       if (!validCheckoutURL(p.init_point)) throw new PublicError(502,'O Mercado Pago ainda não devolveu o link. Aguarde e tente novamente.');
+      checkStart(p,until);
       return {checkout_url:p.init_point};
     }
     if (['sync','cancel','portal'].includes(b.action)) {
@@ -327,7 +333,7 @@ function validCheckoutURL(value) {
 }
 function makeHandler(action, env = process.env, request = global.fetch) {
   return async event => {
-    if(action==='webhook'&&event.httpMethod==='GET')return json(200,{service:'SAM Gestão',version:'2.3.0',method:'POST'});
+    if(action==='webhook'&&event.httpMethod==='GET')return json(200,{service:'SAM Gestão',version:'2.3.1',method:'POST'});
     try { return json(200,await createService(env,request)[action](event)); }
     catch (error) {
       console.error('billing_event',{action,code:error.code || 'internal_error'});
