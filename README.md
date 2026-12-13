@@ -1,103 +1,77 @@
-# SAM GESTÃO 2.1
+# SAM Gestão 2.3.0 • Mercado Pago
 
-Atualização incremental da aplicação SAM GESTÃO 2.0. A base HTML/CSS/JavaScript, autenticação Supabase, login Google, cadastro por e-mail/senha, consentimento, ajustes, pagamentos, relatórios CSV e configurações individuais foram preservados. A versão 2.1 acrescenta controle por lote e histórico transacional de tentativas para pacotes regulares retornados e pacotes congelados.
+**30 dias grátis. Depois, R$ 14,90 a cada 30 dias com renovação automática autorizada pelo cliente.** O valor e o título são editáveis no app Android 1.1.0 e no site. A conta proprietária continua gratuita.
 
-## O que mudou
+## 1. Atualizar o banco
 
-- Pacotes regulares: registra recebidos e entregues. A diferença fica pendente para nova tentativa. Somente a quantidade entregue gera produção.
-- Nova tentativa: em cada lote, informa entregues, retornaram e encerrados. A soma precisa ser exatamente igual ao saldo pendente.
-- Congelados: cadastro por lote com data de origem, data de recebimento para nova tentativa e tarifa congelada no momento do cadastro.
-- Cada tentativa grava evento próprio, tarifa usada e valor produzido. A operação de fechamento é transacional no PostgreSQL e usa bloqueio de linha para evitar duas baixas concorrentes.
-- Chaves de idempotência reduzem o risco de duplicidade quando a rede falha ou há repetição de envio.
-- RLS limita a leitura dos novos lotes e tentativas ao próprio usuário. As gravações são feitas por funções SQL que validam `auth.uid()`.
-- Corrigido o caminho do banner para o arquivo real `banner-entregas.webp`.
+1. Entre no [SQL Editor do projeto usado pelo SAM Gestão](https://supabase.com/dashboard/project/bmlwbscjjonbhwyvhzmc/sql/new). Confira o projeto e o backup antes da alteração.
+2. Abra o arquivo **ATUALIZAR-SAM-Gestao-2.3.0.sql** que acompanha o site, copie tudo e execute uma vez no editor. Esse arquivo reúne as alterações necessárias desde a versão 2.1, incluindo a 2.2.2. Não execute as migrações antigas em seguida.
+3. O resultado deve mostrar versão 2.3.0, valor inicial 14.90 e pelo menos uma conta ADM. A primeira instalação mantém as vendas desativadas. Se aparecer zero em contas_adm, confirme o e-mail da conta proprietária que já existia no projeto e execute o instalador novamente. A autorização do ADM é verificada no banco.
 
-## Arquivos
+A atualização preserva pacotes, lançamentos, indicações, prazos e pagamentos válidos. Reaplicar o instalador mantém o valor escolhido. Quem já estava no 2.2.2 pode usar apenas a migração 2.3.0 como alternativa ao instalador completo.
 
-- `index.html`: interface, autenticação, painel e formulários.
-- `style.css`: layout responsivo e estilos.
-- `app.js`: integração Supabase e regras de operação.
-- `migration_v2.sql`: migração original da versão 2.0, mantida sem alteração.
-- `migration_v2_1.sql`: migração aditiva para lotes e tentativas da versão 2.1.
-- `config.example.js`: exemplo de configuração; não contém credenciais reais.
-- `banner-entregas.webp`: banner existente preservado.
-- `manifest.json`: metadados PWA.
+## 2. Configurar a aplicação de produção
 
-## Instalação / publicação
+Abra [Suas integrações no Mercado Pago](https://www.mercadopago.com.br/developers/panel/app) com a conta que vai receber. Escolha uma aplicação habilitada para Assinaturas. Use o Access Token de produção dessa mesma aplicação.
 
-### 1. Backup obrigatório
+Copie o endereço abaixo no campo de URL de produção em **Webhooks**. Se a plataforma pedir validação da URL antes de salvá-la, publique o projeto conforme o passo 3, volte a este passo e faça uma nova publicação ao cadastrar o segredo.
 
-1. No Supabase, faça backup/exportação do banco antes de executar qualquer SQL.
-2. No GitHub, crie uma cópia/branch ou baixe o repositório atual.
-3. Guarde o `config.js` real atual em local seguro. Ele não está incluído neste ZIP para evitar expor credenciais.
+```text
+https://samgestaopacoteiros.netlify.app/.netlify/functions/mercadopago-webhook
+```
 
-### 2. Supabase — onde executar o SQL
+Marque **Planos e assinaturas** e **Pagamentos**. Os tópicos usados são `subscription_preapproval`, `subscription_authorized_payment` e `payment`. Salve e obtenha a assinatura secreta desse webhook.
 
-1. Entre no painel do **mesmo projeto Supabase que o site atual já usa**.
-2. Abra **SQL Editor** no menu lateral.
-3. Clique em **New query**.
-4. Abra o arquivo `migration_v2_1.sql` deste ZIP, copie todo o conteúdo e cole no editor.
-5. Clique em **Run** uma única vez e confira se aparece execução concluída sem erro.
-6. Se a migração `migration_v2.sql` da versão 2.0 já foi executada no passado, **não a execute novamente**: execute apenas `migration_v2_1.sql`. Se ela nunca foi executada, execute primeiro `migration_v2.sql` e, depois de concluída sem erros, execute `migration_v2_1.sql`. O SQL 2.0 que você enviou na conversa corresponde ao arquivo `migration_v2.sql` incluído neste ZIP.
-7. A migração tenta importar os lotes antigos de `frozen_returns` quando encontra a estrutura esperada. Não apaga os registros antigos e não inventa histórico de tentativas que não existia.
+Abra as [variáveis do site na Netlify](https://app.netlify.com/projects/samgestaopacoteiros/configuration/env). Configure o contexto de produção e inclua o escopo Functions, quando disponível.
 
-Se o SQL retornar erro, pare. Não publique o JavaScript novo até corrigir a migração. Envie a mensagem integral do erro para análise; não envie senha, `service_role` ou tokens.
+| Variável privada | Valor a colocar apenas na Netlify |
+| --- | --- |
+| `SUPABASE_SERVICE_ROLE_KEY` | Chave de servidor do [Supabase do SAM Gestão](https://supabase.com/dashboard/project/bmlwbscjjonbhwyvhzmc/settings/api-keys), do tipo secret ou service_role |
+| `MERCADO_PAGO_ACCESS_TOKEN` | Access Token de produção que pertence à conta recebedora |
+| `MERCADO_PAGO_WEBHOOK_SECRET` | Assinatura secreta gerada em Webhooks na mesma aplicação |
 
-### 3. GitHub — atualização dos arquivos
+O pacote já usa `APP_URL=https://samgestaopacoteiros.netlify.app`, `SUPABASE_URL=https://bmlwbscjjonbhwyvhzmc.supabase.co` e `MP_MODE=production`. Confira esses valores caso as variáveis já existam. O config.js contém apenas dados públicos do site atual. Se houver uma variável de build `SUPABASE_ANON_KEY`, ela deve corresponder à chave pública desse mesmo projeto.
 
-1. Abra o repositório existente conectado ao Netlify.
-2. Substitua os arquivos `index.html`, `style.css` e `app.js` pelos arquivos deste ZIP.
-3. Adicione `migration_v2_1.sql` e atualize o `README.md`.
-4. Mantenha o `config.js` real que já está no repositório. **Não o substitua por `config.example.js`.**
-5. Mantenha o banner `banner-entregas.webp` no mesmo diretório de `index.html`.
-6. Faça commit/push na branch que já publica o site.
+**Mantenha as três chaves privadas fora do chat, do GitHub, dos arquivos públicos e do APK.** Se houver assinaturas Stripe em produção, conserve as chaves e o webhook antigos para conciliação e cancelamento. A nova contratação usa o Mercado Pago.
 
-### 4. Netlify
+## 3. Publicar a atualização no site existente
 
-O Netlify deverá iniciar o deploy automaticamente após o push. Aguarde o deploy ficar como **Published**. Se o site usar cache agressivo, faça uma atualização forçada no navegador (Ctrl+F5) e teste em janela anônima.
+Extraia o ZIP do site. No repositório GitHub ligado à Netlify, coloque o conteúdo da pasta na raiz em que ficam index.html, package.json e netlify.toml. Mantenha também as pastas netlify/functions, scripts e server. Publique na branch de produção usada pelo projeto existente. A configuração incluída usa Node 22, comando `npm run build`, diretório público `dist` e funções em `netlify/functions`.
 
-## Regra financeira e uso
+O envio isolado da pasta dist publica somente a interface. Para receber notificações, publique também as funções. Para implantação local com o CLI da Netlify já instalado, na raiz extraída do site, use os comandos a seguir. Ao vincular, escolha o projeto existente **samgestaopacoteiros** e confira o endereço antes da publicação em produção.
 
-### Regulares
+```bash
+npm ci
+npm run check
+npm test
+npm run test:sql
+npm run build
+netlify login
+netlify link
+netlify status
+netlify deploy --prod
+npm run verificar
+```
 
-No fechamento, informe a data, quantidade recebida e quantidade entregue. Exemplo: recebeu 20, entregou 15. O sistema registra 15 entregues, 5 pendentes e gera produção de 15 × tarifa. Na nova tentativa do lote, distribua os 5 entre entregues, retornaram e encerrados.
+Se você usar o CLI, atualize também o repositório conectado para que uma publicação posterior preserve as mudanças. Faça novo deploy após mudar qualquer variável de servidor.
 
-### Congelados
+## 4. Conferir e ligar a cobrança
 
-Cadastre um lote com data original, data em que voltou para a rota, quantidade e observação. Na tabela de lotes pendentes, preencha a data da tentativa e as três quantidades. Exemplo: pendentes 5; entregues 3; retornaram 1; encerrados 1. O banco valida a soma e gera 3 × tarifa gravada no lote. Na próxima tentativa só aparece o 1 que retornou.
+1. Abra a [URL do webhook](https://samgestaopacoteiros.netlify.app/.netlify/functions/mercadopago-webhook). Ela deve exibir a versão 2.3.0 e o método POST. Um erro 404 indica que a função ainda não foi publicada. Abrir a URL não gera cobrança.
+2. Em **Webhooks** do Mercado Pago, envie uma simulação de Pagamentos e confira o retorno HTTP 200. Uma simulação marcada como teste não concede acesso pago. Se aparecer 401, verifique a assinatura secreta da aplicação, o ambiente e o deploy.
+3. Entre no site em **Administração → Editar plano e webhook** ou no app em **Mais → Administração → Mercado Pago**. Toque em **Atualizar situação** ou **Atualizar configuração**. Confira a última simulação, a presença das credenciais e o título. O ADM pode salvar um novo preço com a cobrança desativada.
+4. Confira o valor de R$ 14,90, marque **Ativar cobrança pelo Mercado Pago** e toque em **Salvar plano**. A ativação confere a conta recebedora no provedor. Clientes atuais sem teste anterior ganham 30 dias a partir da ativação. Novas contas ganham 30 dias a partir do cadastro com o plano ativo. Reativar preserva prazos antigos.
+5. Com uma conta comum, verifique o prazo antes de autorizar qualquer assinatura. A primeira cobrança está programada para depois do teste ou do prazo já pago, o que terminar por último. Se o prazo já terminou, a contratação pode gerar cobrança imediata. A contratação em produção é real. Valide a primeira venda no extrato do Mercado Pago e no campo de acesso pago do SAM Gestão.
 
-### Avulsos
+## Como funciona
 
-A regra existente foi mantida: os avulsos recebidos e entregues continuam registrados no fechamento diário, com validação para impedir entregues acima dos recebidos. Não foi criada uma nova regra de retorno para avulsos.
+- O cliente entra em **Minha assinatura**, confere o preço e autoriza a renovação no Mercado Pago com o mesmo e-mail. Ao voltar ao app, pode tocar em **Conferir situação**. No site, use **Atualizar situação**.
+- O servidor confere a assinatura HMAC, a referência da conta, o vendedor, o ambiente, o valor em reais e o estado do pagamento. Uma autorização pendente ou o retorno do navegador, por si só, não concedem o período pago.
+- A cobrança aprovada concede 30 dias. A repetição da mesma notificação não soma outro período. Estornos, inclusive parciais, e contestações retiram o acesso daquele pagamento e podem colocar recompensas para revisão.
+- O botão **Cancelar renovação** mantém o prazo já concedido. Sem novo pagamento após o prazo, o cliente conserva a consulta e a exportação do histórico. O servidor bloqueia novos lançamentos.
+- Alterar o preço muda novas contratações. Autorizações em andamento ou confirmadas mantêm o preço original. Desativar a venda no ADM libera os lançamentos e interrompe novas vendas. Renovações existentes continuam até o cancelamento no provedor.
+- Ainda é necessário validar a implantação, as credenciais e o primeiro pagamento real na conta recebedora. Os testes locais usam dados simulados e PostgreSQL local.
 
-## Compatibilidade e dados históricos
+## Referências oficiais
 
-- Os dados e tabelas existentes não são apagados nem recriados.
-- A tabela `daily_closings` continua sendo usada para o histórico anterior e para os avulsos. Novos fechamentos gravam `regular_qty = 0`; a produção regular nova passa a vir dos eventos de entrega em `sam21_delivery_attempts`.
-- Os valores históricos da versão anterior permanecem como foram gravados. Como os registros antigos não distinguem necessariamente recebidos de efetivamente entregues, esta atualização não recalcula retroativamente os valores históricos. Revise os períodos antigos antes de usar relatórios como conciliação definitiva.
-- Lotes congelados legados podem ser importados como saldo pendente. A migração não cria pagamentos nem eventos antigos artificiais.
-- A tarifa de um lote existente não muda quando a tarifa padrão do usuário for alterada.
-- O administrador principal continua identificado visualmente pela configuração existente. Esta entrega não cria painel de administração global nem concede acesso aos dados financeiros de outros usuários.
-
-## Testes executados nesta entrega
-
-- `node --check app.js`: validação sintática JavaScript.
-- Verificação estática de referências de elementos HTML usadas pelo JavaScript.
-- Verificação do caminho do banner e da presença dos arquivos necessários.
-- Revisão estática da migração: RLS habilitado nas novas tabelas, sem `DROP`, funções com `auth.uid()`, `FOR UPDATE`, validação de soma e cálculo do valor apenas sobre entregues.
-
-## Testes que precisam ser feitos no seu ambiente
-
-Não tenho acesso ao seu projeto Supabase, às credenciais de autenticação nem ao deploy privado do Netlify; portanto, não declarei estes testes de integração como concluídos. Depois de executar a migração e publicar, teste:
-
-1. Login Google e login por e-mail/senha.
-2. Consentimento e persistência da sessão.
-3. Registrar lote regular de 20, com 15 entregues: conferir pendentes 5 e valor de 15 tarifas.
-4. Na nova tentativa, processar 5 como 3 entregues, 1 retornado e 1 encerrado: conferir pagamento apenas de 3 tarifas e saldo pendente 1.
-5. Processar o último pacote em nova tentativa: conferir mais uma tarifa, saldo zero e histórico das tentativas.
-6. Repetir o cenário com lote congelado de 5 pacotes.
-7. Tentar uma soma diferente do saldo pendente: o banco deve rejeitar.
-8. Entrar com duas contas diferentes e confirmar que cada uma só vê seus lotes e tentativas.
-9. Conferir os totais antigos, avulsos, descontos, pagamentos e relatórios.
-
-Se houver erro de integração, interrompa a publicação e preserve a versão anterior para rollback. Não apague nem recrie o projeto Supabase.
+[Assinatura com autorização no checkout](https://www.mercadopago.com.br/developers/pt/docs/subscriptions/integration-configuration/subscription-no-associated-plan/pending-payments) · [Eventos de assinatura](https://www.mercadopago.com.br/developers/pt/docs/subscriptions/subscription-notifications) · [Variáveis das funções Netlify](https://docs.netlify.com/build/functions/environment-variables/) · [Publicação pelo CLI](https://docs.netlify.com/api-and-cli-guides/cli-guides/get-started-with-cli/)

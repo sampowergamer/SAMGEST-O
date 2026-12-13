@@ -1,4 +1,4 @@
-/* SAM GESTÃO 2.1 - evolução aditiva da aplicação 2.0 */
+/* SAM GESTÃO 2.2 - gestão principal preservada; adicionais em additional.js */
 const $ = id => document.getElementById(id);
 const money = n => Number(n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
@@ -16,7 +16,7 @@ function init(){
   if($("todayLabel"))$("todayLabel").textContent=new Date().toLocaleDateString("pt-BR");
   if($("dashDate"))$("dashDate").textContent=new Date().toLocaleDateString("pt-BR");
   bind();
-  if(db){db.auth.getSession().then(({data})=>{if(data.session){session=data.session;enterApp()}});db.auth.onAuthStateChange((_event,newSession)=>{if(newSession){session=newSession;enterApp()}})}
+  if(db){db.auth.getSession().then(({data})=>{if(data.session){session=data.session;enterApp()}});db.auth.onAuthStateChange((_event,newSession)=>{if(newSession){session=newSession;if($("appView").classList.contains("hidden"))setTimeout(()=>enterApp(),0)}})}
 }
 function bind(){
   $("loginBtn").onclick=()=>auth("login");$("signupBtn").onclick=()=>auth("signup");
@@ -42,7 +42,13 @@ async function auth(mode){
   if(mode==="signup"&&!res.data.session)return msg("authMsg","Cadastro criado. Confirme o e-mail e depois entre.");
   session=res.data.session;if(session)await enterApp();
 }
+let appEntryPromise=null;
 async function enterApp(){
+  if(appEntryPromise)return appEntryPromise;
+  appEntryPromise=enterAppOnce();
+  try{return await appEntryPromise}finally{appEntryPromise=null}
+}
+async function enterAppOnce(){
   if(!session)return;
   const meta=session.user.user_metadata||{},displayName=meta.full_name||meta.name||session.user.email?.split("@")[0]||"Usuário",avatar=meta.avatar_url||meta.picture||FALLBACK_AVATAR;
   $("sideName").textContent=displayName;$("topName").textContent=displayName;$("userLabel").textContent=session.user.email||"";
@@ -52,19 +58,19 @@ async function enterApp(){
   const {data:accepted,error}=await db.from("consent_acceptances").select("id").eq("user_id",session.user.id).eq("consent_version",CONSENT_VERSION).maybeSingle();
   if(error){console.error(error);msg("authMsg","Não foi possível verificar o termo. Confira se a migração migration_v2.sql da versão 2.0 está instalada: "+error.message);await db.auth.signOut();return}
   if(!accepted){$("loginView").classList.add("hidden");$("appView").classList.add("hidden");$("consentModal").classList.remove("hidden");return}
-  $("consentModal").classList.add("hidden");$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");await loadAll();showPage("dashboard");
+  $("consentModal").classList.add("hidden");$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");await loadAll();showPage("dashboard");await window.Sam22?.onEntered();
 }
 async function saveConsent(){
   if(!$("consentCheck").checked)return;$("acceptConsent").disabled=true;msg("consentMsg","Salvando sua autorização...");
   const {error}=await db.from("consent_acceptances").insert({user_id:session.user.id,consent_version:CONSENT_VERSION,accepted_at:new Date().toISOString(),terms_text:"SAM GESTÃO: tratamento de dados de identificação, autenticação e registros inseridos para operar a plataforma, conforme texto apresentado na tela de consentimento."});
   if(error){msg("consentMsg","Não foi possível salvar. Confira a migração da versão 2.0: "+error.message);$("acceptConsent").disabled=false;return}
-  $("consentModal").classList.add("hidden");$("appView").classList.remove("hidden");await loadAll();showPage("dashboard");
+  $("consentModal").classList.add("hidden");$("appView").classList.remove("hidden");await loadAll();showPage("dashboard");await window.Sam22?.onEntered();
 }
 function openDrawer(){$("sidebar").classList.add("open");$("drawerBackdrop").classList.add("show");document.body.classList.add("drawer-open")}
 function closeDrawer(){$("sidebar")?.classList.remove("open");$("drawerBackdrop")?.classList.remove("show");document.body.classList.remove("drawer-open")}
 function showPage(p){
   document.querySelectorAll(".page").forEach(s=>s.classList.toggle("hidden",s.id!==p));document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===p));
-  const titles={dashboard:"Visão geral",fechamento:"Fechamento diário",ajustes:"Descontos e ajustes",pagamentos:"Pagamentos",relatorios:"Relatórios",configuracoes:"Configurações"};$("pageTitle").textContent=titles[p]||"SAM GESTÃO";closeDrawer();
+  const titles={dashboard:"Visão geral",fechamento:"Fechamento diário",ajustes:"Descontos e ajustes",pagamentos:"Pagamentos",relatorios:"Relatórios",configuracoes:"Configurações","gestao-adicional":"Gestão adicional",assinatura:"Minha assinatura",administracao:"Administração",indicacoes:"Indique e ganhe"};$("pageTitle").textContent=titles[p]||"SAM GESTÃO";closeDrawer();window.Sam22?.onPage(p);window.Sam23?.onPage(p);
 }
 async function loadAll(){
   const uid=session.user.id;
@@ -170,7 +176,7 @@ function renderAll(){
   $("recentRows").innerHTML=recent.map(([date,d])=>`<tr><td>${fmt(date)}</td><td>${d.regular}</td><td>${d.extra}</td><td>${d.frozen}</td><td>${money(d.value)}</td></tr>`).join("")||emptyRow(5);
   $("adjustRows").innerHTML=adjustments.slice(0,30).map(a=>`<tr><td>${fmt(a.entry_date)}</td><td>${esc(a.kind)}</td><td>${esc(a.description)}</td><td>${money(a.amount)}</td></tr>`).join("")||emptyRow(4);
   $("paymentRows").innerHTML=payments.slice(0,30).map(p=>`<tr><td>${fmt(p.payment_date)}</td><td>${esc(p.description||"Pagamento")}</td><td>${money(p.amount)}</td></tr>`).join("")||emptyRow(3);
-  renderLots();renderAttempts();renderReport();
+  renderLots();renderAttempts();renderReport();window.Sam22?.applyWriteState();
 }
 function renderLots(){
   const pending=lots.filter(l=>l.status==="pending"&&Number(l.pending_quantity)>0);
@@ -198,4 +204,4 @@ function exportCsv(){
 function fmt(d){return d?new Date(d+"T12:00:00").toLocaleDateString("pt-BR"):"-"}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function emptyRow(n){return `<tr><td colspan="${n}" class="empty">Nenhum registro encontrado.</td></tr>`}
-init();
+window.addEventListener("DOMContentLoaded",init,{once:true});

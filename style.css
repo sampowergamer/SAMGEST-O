@@ -10,3 +10,34 @@ body{background:linear-gradient(145deg,#071426,#0a1c32 55%,#08172a);min-height:1
 
 /* SAM GESTÃO 2.1 - lotes e tentativas */
 .form-panel hr{border:0;border-top:1px solid #29435f;margin:22px 0}.attempt-controls{display:grid;grid-template-columns:repeat(3,minmax(58px,1fr));gap:5px;min-width:210px}.attempt-controls input{width:100%;min-width:0;padding:8px!important}.attempt-controls button{grid-column:1/-1;padding:9px}.pending-tag{display:inline-block;padding:4px 8px;border-radius:20px;background:#173653;color:#cce4ff;font-size:11px}.table-wrap td{vertical-align:middle}.muted{line-height:1.55}
+
+/* SAM GESTÃO 2.2 */
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}.action-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.check-line{display:flex!important;align-items:flex-start;gap:10px;font-size:14px!important;line-height:1.6;margin:20px 0!important;color:#d5e7f9!important}.check-line input{width:20px!important;height:20px!important;min-height:20px!important;margin:2px 0 0;flex:none;accent-color:var(--cyan)}.period-tools{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:14px}.period-tools>div{min-width:180px}.period-tools button{margin-bottom:1px}.form-panel h4{font-size:16px;margin:12px 0 0}.small-action{padding:7px 10px;font-size:12px}.section-intro>.small-action{margin-bottom:14px}.additional-balance{display:flex;gap:24px;justify-content:space-between;align-items:center;border-color:#29667e;background:linear-gradient(115deg,#123650,#0c233a)}.additional-balance>div:last-child{display:grid;padding:16px 22px;border-left:1px solid #39708a;min-width:190px}.additional-balance strong{font-size:25px;color:#73e2c9}.additional-balance small{color:#a7c5dc}.membership-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px;padding:14px 18px;border:1px solid #315d7e;border-radius:13px;background:#10304c;font-size:13px;color:#d6e8f5}.membership-banner button{flex:none;font-size:12px;padding:10px}.membership-hero{max-width:800px}.membership-hero h2{font-size:35px;letter-spacing:-.04em;margin:12px 0 16px}.membership-hero>p{max-width:68ch}.release-card{width:min(100%,670px)}.release-features{display:grid;gap:10px;margin:22px 0}.release-features article{display:flex;gap:14px;align-items:center;padding:14px;border-radius:12px;background:#0a1b30;border:1px solid #284763}.release-features h3{font-size:15px;margin:0 0 4px}.release-features p{font-size:13px;color:#a9bfd3;margin:0}.feature-symbol{display:grid;place-items:center;flex:none;width:42px;height:42px;font-size:25px;color:#6cd8e4;background:#123954;border-radius:12px}.release-card>.action-row button{width:auto;flex:1}.release-card>h3{margin:24px 0 8px;font-size:17px}.release-card>p{font-size:14px}.release-open{overflow:hidden}.row-note{display:block;color:var(--muted);max-width:220px;white-space:normal;overflow-wrap:anywhere}.form-panel>button{margin-top:14px}#additionalConfig{scroll-margin-top:18px}#additionalConfig .grid-two{margin-bottom:0}
+@media(max-width:760px){.membership-banner{align-items:stretch;flex-direction:column;gap:10px;padding:13px}.membership-banner button{align-self:flex-start}.additional-balance{align-items:stretch;flex-direction:column;gap:5px}.additional-balance>div:last-child{border-left:0;border-top:1px solid #39708a;padding:14px 0 0}.action-row>button{flex:1;min-width:130px}.period-tools>div{width:100%}.period-tools button{flex:1}.release-card h2{font-size:25px}.release-features article{align-items:flex-start;padding:12px}.release-features h3{font-size:14px}.release-card>.action-row{flex-direction:column}.release-card>.action-row button{width:100%}.membership-hero h2{font-size:30px}#additionalConfig .panel-head{align-items:flex-start;gap:10px}}
+/* Plano e webhooks */
+.plan-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;max-width:1100px;align-items:start}
+.plan-grid>.panel{min-width:0;margin:0;overflow-wrap:anywhere}
+.plan-grid .panel-head{flex-wrap:wrap;gap:10px}
+.plan-grid h2#planPrice{margin:14px 0;font-size:clamp(1.5rem,3.4vw,2.25rem);line-height:1.18;letter-spacing:-.03em}
+.plan-grid .check-line{margin:18px 0;align-items:flex-start}
+.plan-grid .check-line input{flex:0 0 20px;margin:2px 0 0;width:20px;height:20px;accent-color:var(--green)}
+.plan-grid button{min-height:46px;white-space:normal}
+.plan-grid button:disabled{opacity:.55;cursor:default}
+.plan-grid input{min-width:0;font-size:16px}
+#mpPanel{grid-column:1/-1}
+.mp-address{display:block;font-weight:650;margin:15px 0 8px}
+.mp-url{display:flex;gap:10px}
+.mp-url input{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--cyan);padding:12px;flex:1 1 0}
+#mpPanel a{color:var(--cyan);font-weight:650}
+#planPrice,#mpLastEvent,#mpCopyMsg,#ownerBillingMsg{color:#66dfba}
+#subscribeBtn{background:#3492ef;color:white}
+@media(min-width:980px){.plan-grid:has(#ownerBillingPanel:not(.hidden)){grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.mp-url,.plan-grid .action-row{flex-direction:column}.mp-url input{min-height:46px}.plan-grid .action-row button{width:100%}}
+
+#assinatura .hidden, .plan-grid label.check-line.hidden, #membershipBanner.hidden{display:none!important}
+#appView:has(#assinatura:not(.hidden)) #membershipBanner{display:none!important}
+#assinatura .section-intro{margin:0 0 16px}
+#assinatura .message:empty{display:none}
+#assinatura .action-row{gap:12px}
+#assinatura #subscribeBtn:not(:disabled){background:#2269cc}
+#assinatura .panel p{line-height:1.55}

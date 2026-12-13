@@ -1,0 +1,21 @@
+{
+  "name": "sam-gestao",
+  "version": "2.3.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "test:sql": "node tests/sql.integration.cjs",
+    "check": "node --check app.js && node --check additional.js && node --check administration.js && node --check server/billing.cjs && node --check server/mercadopago.cjs",
+    "verificar": "node scripts/verificar.cjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.17"
+  },
+  "dependencies": {
+    "stripe": "23.2.0"
+  }
+}
