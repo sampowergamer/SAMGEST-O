@@ -12,7 +12,7 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Content-Security-Policy = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://*.stripe.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.stripe.com https://*.link.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-src https://*.stripe.com https://*.link.com; form-action 'self' https://checkout.stripe.com https://billing.stripe.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.stripe.com https://*.link.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-src https://*.stripe.com https://*.link.com; form-action 'self' https://checkout.stripe.com https://billing.stripe.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 [[headers]]
   for = "/config.js"
   [headers.values]

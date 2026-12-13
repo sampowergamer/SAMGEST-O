@@ -1,31 +1,21 @@
 'use strict';
 const { createHmac, timingSafeEqual } = require('node:crypto');
 
-class PublicError extends Error {
-  constructor(status, message, code = 'request_failed') { super(message); this.status = status; this.code = code; }
-}
-const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-const cents = value => Math.round(Number(value) * 100);
-const headers = event => Object.fromEntries(Object.entries(event.headers || {}).map(([k,v]) => [k.toLowerCase(), v]));
-const json = (statusCode, body) => ({statusCode, headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}, body:JSON.stringify(body)});
-function bodyOf(event) {
-  const raw = event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : event.body || '{}';
-  if (Buffer.byteLength(raw) > 12000) throw new PublicError(413, 'Solicitação muito grande.');
-  try { const b = JSON.parse(raw); if (!b || Array.isArray(b) || typeof b !== 'object') throw 0; return b; }
-  catch { throw new PublicError(400, 'Solicitação inválida.'); }
-}
+const {PublicError,uuid,cents,headers,json,bodyOf,upstream,userHeaders,privateHeaders,sessionUser} = require('./access.cjs');
+const project=require('./project.json');
 function config(env) {
-  const supabase = String(env.SUPABASE_URL || 'https://bmlwbscjjonbhwyvhzmc.supabase.co').replace(/\/$/,'');
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(supabase) || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    throw new PublicError(503, 'O serviço de assinatura ainda está sendo configurado.', 'missing_database_config');
+  const supabase = String(env.SUPABASE_URL || project.url).trim().replace(/\/$/,'');
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(supabase) || !env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    throw new PublicError(503, 'Falta a chave de servidor do Supabase. O ADM pode configurá-la em Mercado Pago.', 'missing_database_config');
   }
   let appUrl;
   try { appUrl = new URL(env.APP_URL || 'https://samgestaopacoteiros.netlify.app'); if (appUrl.protocol !== 'https:' || appUrl.username || appUrl.password || appUrl.search || appUrl.hash) throw 0; }
   catch { appUrl = null; }
-  return {supabase, key:env.SUPABASE_SERVICE_ROLE_KEY, appUrl:appUrl?.origin, token:env.MERCADO_PAGO_ACCESS_TOKEN,
-    secret:env.MERCADO_PAGO_WEBHOOK_SECRET, mode:env.MP_MODE || 'production'};
+  return {supabase, publicKey:env.SUPABASE_ANON_KEY?.trim() || project.publicKey,
+    key:env.SUPABASE_SERVICE_ROLE_KEY.trim(),appUrl:appUrl?.origin, token:env.MERCADO_PAGO_ACCESS_TOKEN?.trim(),
+    secret:env.MERCADO_PAGO_WEBHOOK_SECRET?.trim(), mode:env.MP_MODE?.trim() || 'production'};
 }
-function ready(c) { return Boolean(c.appUrl && c.token && !/^TEST-/i.test(c.token) && c.secret && c.mode==='production'); }
+function ready(c) { return Boolean(c.appUrl && c.token && /^APP_USR-[A-Za-z0-9_-]+$/.test(c.token) && c.secret && c.mode==='production'); }
 function verifySignature(event, secret, now = Date.now()) {
   if (!secret) return false;
   const h = headers(event), q = event.queryStringParameters || {}, id = q['data.id'];
@@ -44,29 +34,15 @@ function verifySignature(event, secret, now = Date.now()) {
 
 function createService(env = process.env, request = global.fetch) {
   const c = config(env);
-  async function fetchJSON(url, options = {}) {
-    let response;
-    try { response = await request(url, {...options, signal:AbortSignal.timeout(12000)}); }
-    catch { throw new PublicError(503, 'Serviço temporariamente indisponível. Tente novamente.', 'upstream_connection'); }
-    const text = await response.text(); let data;
-    try { data = text ? JSON.parse(text) : null; } catch { data = null; }
-    if (!response.ok && url.startsWith('https://api.mercadopago.com/')) {
-      const msg = response.status === 401 || response.status === 403 ?
-        'Verifique o Access Token de produção do Mercado Pago.' :
-        'O Mercado Pago não confirmou a solicitação. Aguarde e tente novamente.';
-      throw new PublicError(502,msg,'mp_'+response.status);
-    }
-    if (!response.ok) throw new PublicError(response.status === 401 ? 401 : 502,
-      response.status === 401 ? 'Sua sessão expirou. Entre novamente.' : 'Não foi possível concluir a operação. Tente novamente.', `upstream_${response.status}`);
-    return data;
-  }
-  const db = (path, options = {}, jwt = c.key) => fetchJSON(c.supabase + '/rest/v1/' + path, {
-    ...options, headers:{apikey:c.key,...(jwt===c.key&&c.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer ' + jwt}),'Content-Type':'application/json',Prefer:'return=representation',...options.headers}
-  });
+  const fetchJSON = (url,options,source) => upstream(request,url,options,source);
+  const db = (path, options = {}, jwt) => fetchJSON(c.supabase + '/rest/v1/' + path, {
+    ...options, headers:{...(jwt ? userHeaders(c.publicKey,jwt) : privateHeaders(c.key)),
+      'Content-Type':'application/json',Prefer:'return=representation',...options.headers}
+  },jwt?'user_query':'database');
   const rpc = (name, data, jwt) => db('rpc/' + name, {method:'POST',body:JSON.stringify(data || {})},jwt);
   async function mp(path, options = {}) {
     if (!ready(c)) throw new PublicError(503, 'A assinatura ainda não está disponível. Aguarde a liberação pelo responsável.', 'missing_payment_config');
-    return fetchJSON('https://api.mercadopago.com' + path,{...options,headers:{Authorization:'Bearer ' + c.token,'Content-Type':'application/json',...options.headers}});
+    return fetchJSON('https://api.mercadopago.com' + path,{...options,headers:{Authorization:'Bearer ' + c.token,'Content-Type':'application/json',...options.headers}},'mercadopago');
   }
   const one = async (table, query) => (await db(table + '?' + query + '&limit=1'))?.[0] || null;
   const patchCheckout = (id, data) => db('sam22_checkouts?id=eq.' + encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({...data,updated_at:new Date().toISOString()})});
@@ -74,16 +50,10 @@ function createService(env = process.env, request = global.fetch) {
   async function merchant() {
     merchantPromise ||= mp('/users/me');
     const m=await merchantPromise;
-    if (!m?.id || (m.site_id && m.site_id!=='MLB')) throw new PublicError(409,'Confira a conta brasileira do Mercado Pago.');
+    if (!m?.id || m.site_id!=='MLB' || m.tags?.includes('test_user') || m.test_user===true || (env.SAM_SELLER && String(m.id)!==env.SAM_SELLER)) throw new PublicError(409,'Confira a conta brasileira do Mercado Pago.');
     return m;
   }
-  async function authenticate(event) {
-    const h=headers(event), match=/^Bearer (\S+)$/i.exec(h.authorization || '');
-    if (!match) throw new PublicError(401,'Entre na sua conta para continuar.');
-    const user = await fetchJSON(c.supabase + '/auth/v1/user',{headers:{apikey:c.key,Authorization:'Bearer ' + match[1]}});
-    if (!uuid(user?.id) || !user.email || !user.email_confirmed_at) throw new PublicError(403,'Confirme o e-mail da sua conta para continuar.');
-    return {user,jwt:match[1]};
-  }
+  const authenticate = event => sessionUser(event,c.supabase,c.publicKey,request);
   async function requireOwner(user) {
     if (!await one('sam22_owners','user_id=eq.' + user.id)) throw new PublicError(403,'Esta configuração é exclusiva do responsável pela plataforma.');
   }
@@ -132,6 +102,7 @@ function createService(env = process.env, request = global.fetch) {
       throw new PublicError(409,'Fatura divergente.', 'invoice_mismatch');
     }
     await recordPayment(invoice.payment.id,checkout);
+    return true;
   }
   async function recordPayment(paymentId,checkout) {
     const payment=await mp('/v1/payments/' + encodeURIComponent(paymentId)), seller=await merchant();
@@ -170,22 +141,16 @@ function createService(env = process.env, request = global.fetch) {
         cancel_at_period_end:!!row.cancel_at_period_end}:null};
     if (access.is_owner) {
       const cfg=await one('sam22_platform_settings','id=eq.true');
-      out.mp_setup={token_configured:!!c.token&&!/^TEST-/i.test(c.token),webhook_configured:!!c.secret,
+      out.mp_setup={token_configured:!!c.token&&/^APP_USR-[A-Za-z0-9_-]+$/.test(c.token),webhook_configured:!!c.secret,
         production:c.mode==='production',webhook_url:c.appUrl?c.appUrl+'/.netlify/functions/mercadopago-webhook':null,
-        last_webhook_at:cfg?.mp_last_webhook_at,last_simulation_at:cfg?.mp_last_simulation_at};
+        last_webhook_at:cfg?.mp_last_webhook_at};
     }
     return out;
   }
   async function billing(event) {
     if (!['GET','POST'].includes(event.httpMethod)) throw new PublicError(405,'Método não permitido.');
     const {user,jwt}=await authenticate(event);
-    if (event.httpMethod==='GET') {
-      if(event.queryStringParameters?.action==='admin-users'){
-        await requireOwner(user);
-        return rpc('sam23_admin_users',{p_search:String(event.queryStringParameters.search||'').slice(0,150),p_offset:Math.max(0,parseInt(event.queryStringParameters.offset)||0)},jwt);
-      }
-      return status(jwt,user);
-    }
+    if (event.httpMethod==='GET')return status(jwt,user);
     const b=bodyOf(event);
     if(b.action==='referral-settings'||b.action==='referral-paid')throw new PublicError(403,'Indique e ganhe estará disponível em breve.');
     if (b.action==='settings') {
@@ -193,11 +158,15 @@ function createService(env = process.env, request = global.fetch) {
       const price=b.monthly_price;
       if (!Number.isFinite(price)||price<1||price>99999||price!==cents(price)/100||typeof b.enabled!=='boolean')
         throw new PublicError(400,'Informe um valor entre R$ 1,00 e R$ 99.999,00 com até duas casas decimais.');
-      if(b.enabled&&!ready(c))throw new PublicError(503,'Configure o Access Token e o segredo do webhook de produção na Netlify antes de ativar.');
+      if(b.enabled&&!ready(c))throw new PublicError(503,'Configure o Access Token e a assinatura secreta na seção Mercado Pago antes de ativar.','missing_payment_config');
       const title=String(b.plan_title||'').trim();
       if (!title||title.length>60)throw new PublicError(400,'Informe um título de até 60 caracteres.');
       if (b.cycle_days!==30)throw new PublicError(409,'Atualize o SAM Gestão para editar o plano de 30 dias.');
-      if (b.enabled)await merchant();
+      if(b.enabled){
+        await merchant();
+        const allow=await mp('/preapproval/search?status=authorized&limit=1&offset=0');
+        if(!Array.isArray(allow?.results))throw new PublicError(502,'Confira a permissão de assinaturas da sua aplicação no Mercado Pago.','subscriptions_unavailable');
+      }
       await rpc('sam25_configure_mp',{p_owner:user.id,p_price:price,p_enabled:b.enabled,p_title:title});
       return status(jwt,user);
     }
@@ -298,32 +267,33 @@ function createService(env = process.env, request = global.fetch) {
     if (q.type && b.type && q.type !== b.type) throw new PublicError(400,'Tópico divergente.');
     if (!['subscription_preapproval','subscription_authorized_payment','payment'].includes(type)) return {received:true,ignored:true};
     const mark=key=>db('sam22_platform_settings?id=eq.true',{method:'PATCH',body:JSON.stringify({[key]:new Date().toISOString()})});
-    if (b.live_mode===false) {
-      await mark('mp_last_simulation_at');
-      return {received:true,simulation:true};
-    }
+    if(b.live_mode===false)return {received:true,ignored:true};
+    if(c.mode!=='production'||!ready(c))throw new PublicError(503,'Credenciais de produção indisponíveis.','missing_payment_config');
+    let confirmed=false;
     if (type === 'subscription_preapproval' || type==='subscription_authorized_payment') {
       const isSub=type==='subscription_preapproval';
       const resource=await mp((isSub?'/preapproval/':'/authorized_payments/')+encodeURIComponent(id));
       if (String(resource?.id).toLowerCase()!==id.toLowerCase())throw new PublicError(409,'Identificador divergente.');
-      if(isSub)await acceptPreapproval(resource);else await acceptInvoice(resource);
+      if(resource.live_mode===false)return {received:true,ignored:true};
+      confirmed=!!(isSub?await acceptPreapproval(resource):await acceptInvoice(resource));
     }
     else if (type === 'payment') {
       const invoices=await mp('/authorized_payments/search?payment_id=' + encodeURIComponent(id) + '&limit=15');
       const item=(invoices.results||[]).find(i=>String(i.payment?.id)===id);
-      if(item)await acceptInvoice(item);
+      if(item)confirmed=!!(await acceptInvoice(item));
       else {
         // Alguns estornos chegam quando a busca de cobranças já não lista o pagamento.
         // Só volte a consultar pagamentos que já tiveram seu vínculo validado.
         const bound=await one('sam22_subscription_payments','mp_payment_id=eq.'+encodeURIComponent(id));
         if(bound){
           const checkout=await one('sam22_checkouts','id=eq.'+encodeURIComponent(bound.checkout_id));
-          if(checkout && checkout.user_id===bound.user_id)await recordPayment(id,checkout);
+          if(checkout && checkout.user_id===bound.user_id){await recordPayment(id,checkout);confirmed=true;}
         }
       }
     }
+    if(!confirmed)return {received:true,ignored:true};
     await mark('mp_last_webhook_at');
-    return {received:true};
+    return {received:true,confirmed:true};
   }
   return {billing,webhook};
 }
@@ -333,12 +303,13 @@ function validCheckoutURL(value) {
 }
 function makeHandler(action, env = process.env, request = global.fetch) {
   return async event => {
-    if(action==='webhook'&&event.httpMethod==='GET')return json(200,{service:'SAM Gestão',version:'2.3.1',method:'POST'});
+    if(action==='webhook'&&event.httpMethod==='GET')return json(200,{service:'SAM Gestão',version:'2.3.2',method:'POST'});
     try { return json(200,await createService(env,request)[action](event)); }
     catch (error) {
-      console.error('billing_event',{action,code:error.code || 'internal_error'});
-      return json(error instanceof PublicError ? error.status : 500,{error:error instanceof PublicError ? error.message : 'Não foi possível concluir. Tente novamente.'});
+      console.error('billing_event',{action,code:error instanceof PublicError?error.code:'internal_error'});
+      return json(error instanceof PublicError ? error.status : 500,{code:error instanceof PublicError ? error.code : 'internal_error',error:error instanceof PublicError ? error.message : 'Não foi possível concluir. Tente novamente.'});
     }
   };
 }
 module.exports={makeHandler,verifySignature,validCheckoutURL,createService,PublicError};
+

@@ -1,4 +1,6 @@
 'use strict';
+const { userHeaders, privateHeaders }=require('./access.cjs');
+const project=require('./project.json');
 const Stripe=require('stripe');
 const {randomBytes}=require('node:crypto');
 const API_VERSION='2026-11-18.endive';
@@ -40,7 +42,7 @@ function createService(env=process.env,request=global.fetch,injectedStripe){
   let data;try{data=await r.json();}catch{data=null;}
   if(!r.ok)throw new PublicError(r.status===401?401:502,r.status===401?'Entre novamente na sua conta.':'Não foi possível concluir a operação. Tente novamente.','database_'+r.status);return data;
  }
- const db=(path,options={},jwt=c.key)=>fetchJSON(c.base+'/rest/v1/'+path,{...options,headers:{apikey:c.key,...(jwt===c.key&&c.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+jwt}),'Content-Type':'application/json',Prefer:'return=representation',...options.headers}});
+ const db=(path,options={},jwt)=>fetchJSON(c.base+'/rest/v1/'+path,{...options,headers:{...(jwt?userHeaders(env.SUPABASE_ANON_KEY||project.publicKey,jwt):privateHeaders(c.key)),'Content-Type':'application/json',Prefer:'return=representation',...options.headers}});
  const rpc=(name,p={},jwt)=>db('rpc/'+name,{method:'POST',body:JSON.stringify(p)},jwt);
  const one=async(table,query)=>(await db(table+'?'+query+'&limit=1'))?.[0]||null;
  const patch=(key,p)=>db('sam23_stripe_checkouts?id=eq.'+key,{method:'PATCH',body:JSON.stringify({...p,updated_at:new Date().toISOString()})});
@@ -50,7 +52,7 @@ function createService(env=process.env,request=global.fetch,injectedStripe){
  const legacy=user=>one('sam22_checkouts','user_id=eq.'+user+'&status=in.(creating,pending,authorized,paused)&order=created_at.desc');
  function mode(object){if(object?.livemode!==c.live)throw new PublicError(409,'O ambiente da cobrança precisa ser conferido.','mode_mismatch');}
  async function auth(e){const token=/^Bearer (\S+)$/i.exec(header(e).authorization||'')?.[1];if(!token)throw new PublicError(401,'Entre na sua conta.');
-  const user=await fetchJSON(c.base+'/auth/v1/user',{headers:{apikey:c.key,Authorization:'Bearer '+token}});
+  const user=await fetchJSON(c.base+'/auth/v1/user',{headers:userHeaders(env.SUPABASE_ANON_KEY||project.publicKey,token)});
   if(!uuid(user?.id)||!user.email_confirmed_at)throw new PublicError(403,'Confirme o e-mail da sua conta.');return {user,jwt:token};}
  async function customerFor(user){
   let customer=await one('sam23_stripe_customers','user_id=eq.'+user.id+modeQuery);if(customer)return customer.customer_id;

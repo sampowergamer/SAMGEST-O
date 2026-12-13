@@ -17,7 +17,9 @@ function init(){
   if($("todayLabel"))$("todayLabel").textContent=new Date().toLocaleDateString("pt-BR");
   if($("dashDate"))$("dashDate").textContent=new Date().toLocaleDateString("pt-BR");
   bind();
-  if(db){db.auth.getSession().then(({data})=>{if(data.session){session=data.session;enterApp()}});db.auth.onAuthStateChange((_event,newSession)=>{if(newSession){session=newSession;if($("appView").classList.contains("hidden"))setTimeout(()=>enterApp(),0)}})}
+  if(db){db.auth.getSession().then(({data})=>{if(data.session){session=data.session;enterApp()}});db.auth.onAuthStateChange((_event,newSession)=>{if(_event==='SIGNED_OUT'||(newSession&&session&&session.user.id!==newSession.user.id)){
+    window.SamPayments?.clear();session=null;location.reload();return;
+  }if(newSession){session=newSession;if($("appView").classList.contains("hidden"))setTimeout(()=>enterApp(),0)}})}
 }
 function bind(){
   $("loginBtn").onclick=()=>auth("login");$("signupBtn").onclick=()=>auth("signup");
@@ -56,8 +58,7 @@ async function enterAppOnce(){
   const meta=session.user.user_metadata||{},displayName=meta.full_name||meta.name||session.user.email?.split("@")[0]||"Usuário",avatar=meta.avatar_url||meta.picture||FALLBACK_AVATAR;
   $("sideName").textContent=displayName;$("topName").textContent=displayName;$("userLabel").textContent=session.user.email||"";
   [$ ("sideAvatar"),$("topAvatar")].forEach(img=>{img.src=avatar;img.onerror=()=>{img.src=FALLBACK_AVATAR}});
-  // O selo é apenas visual; a autorização real continua protegida no banco por RLS.
-  $("rolePill").textContent=(session.user.email||"").toLowerCase()===(cfg.ADMIN_EMAIL||"").toLowerCase()?"ADMIN":"USUÁRIO";
+  $("rolePill").textContent="USUÁRIO";
   const {data:accepted,error}=await db.from("consent_acceptances").select("id").eq("user_id",session.user.id).eq("consent_version",CONSENT_VERSION).maybeSingle();
   if(error){console.error(error);msg("authMsg","Não foi possível verificar o termo. Confira se a migração migration_v2.sql da versão 2.0 está instalada: "+error.message);await db.auth.signOut();return}
   if(!accepted){$("loginView").classList.add("hidden");$("appView").classList.add("hidden");$("consentModal").classList.remove("hidden");return}

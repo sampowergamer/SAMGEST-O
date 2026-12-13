@@ -58,6 +58,7 @@
     $('manageSubscription').onclick=()=>busy('manageSubscription','subscriptionMsg',async()=>{const r=await billingRequest({action:'portal'});const u=new URL(r.portal_url);if(u.protocol!=='https:'||u.hostname!=='billing.stripe.com'||u.username||u.password)throw new Error('Portal inválido.');location.assign(u.href);});
     $('subscribeBtn').onclick=subscribe;$('syncSubscription').onclick=syncSubscription;$('cancelSubscription').onclick=cancelSubscription;
     $('saveBillingSettings').onclick=saveBillingSettings;
+    window.SamPayments.bind(()=>refreshAccess());
     ['ownerMonthlyPrice','ownerBillingEnabled','ownerPlanTitle'].forEach(id=>$(id).addEventListener('input',()=>{state.editing=true;}));
     $('copyWebhook').onclick=async()=>{
       try{await navigator.clipboard.writeText($('mpWebhook').value);msg('mpCopyMsg','Endereço copiado.');}
@@ -81,7 +82,15 @@
       const access=fail(await db.rpc('sam22_access_status'));
       state.access={...state.access,...access};
       if(withBackend){
-        try{state.access=await billingRequest();}catch{state.access.checkout_ready=false;}
+        try{
+          const result=await billingRequest();
+          if(session?.user?.id!==state.uid)return;
+          state.access=result;
+        }catch(e){
+          state.access.checkout_ready=false;
+          state.access.mp_setup=null;
+          if(state.access.is_owner)msg('subscriptionMsg',e.message);
+        }
       }
       renderAccess();applyWriteState();
     }catch{
@@ -89,13 +98,7 @@
       msg('subscriptionMsg','A atualização está sendo preparada. O responsável precisa concluir a configuração para disponibilizar as assinaturas.');
     }
   }
-  async function billingRequest(body){
-    const {data,error}=await db.auth.getSession();if(error||!data.session)throw new Error('Entre novamente na sua conta.');
-    const res=await fetch('/.netlify/functions/billing',{method:body?'POST':'GET',headers:{Authorization:'Bearer '+data.session.access_token,...(body?{'Content-Type':'application/json'}:{})},
-      body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(25000)});
-    let dataOut;try{dataOut=await res.json();}catch{throw new Error('As assinaturas ainda estão sendo configuradas.');}
-    if(!res.ok)throw new Error(dataOut.error||'Não foi possível concluir. Tente novamente.');return dataOut;
-  }
+  const billingRequest=window.SamApi.billing;
   function applyWriteState(){
     const allowed=state.access?.can_write===true;
     document.querySelectorAll('[data-access-write],[data-process-lot]').forEach(b=>{
@@ -170,14 +173,8 @@
         $('ownerMonthlyPrice').value=price?price.toFixed(2).replace('.',','):'';
         $('ownerBillingEnabled').checked=!!a.billing_enabled;
       }
-      const setup=a.mp_setup;
-      const missing=setup?[!setup.token_configured?'Access Token':null,!setup.webhook_configured?'assinatura secreta':null,!setup.production?'modo de produção':null,!setup.webhook_url?'URL do site':null].filter(Boolean):['serviço de cobrança na Netlify'];
-      $('mpBadge').textContent=missing.length?'Configuração pendente':'Produção';
-      $('mpSetupMsg').textContent=missing.length?'Configure '+missing.join(', ')+'.':'Credenciais presentes no servidor. Confira abaixo se a notificação do Mercado Pago já chegou.';
-      $('mpWebhook').value=setup?.webhook_url||location.origin+'/.netlify/functions/mercadopago-webhook';
-      $('mpLastEvent').textContent=(setup?.last_webhook_at?'Último evento de produção em '+fullDate(setup.last_webhook_at)+'.':'Nenhum evento de produção confirmado.')+
-        (setup?.last_simulation_at?' Última simulação em '+fullDate(setup.last_simulation_at)+'.':'');
     }
+    window.SamPayments.onOwner(owner,state.uid);
     $('membershipBanner').classList.toggle('hidden',owner||!a.billing_enabled);
     $('membershipBannerText').textContent=a.can_write?(Date.parse(a.paid_until)>now?`Assinatura ativa até ${fullDate(a.paid_until)}.`:trialText()):
       'Assine para voltar a fazer lançamentos. Seu histórico continua disponível.';
@@ -229,7 +226,7 @@
     if(enabled&&!state.access.billing_enabled&&!confirm(`Ativar a assinatura de ${money(price)} a cada 30 dias? Contas sem teste anterior recebem 30 dias grátis. A renovação exige autorização.`))return;
     if(!enabled&&state.access.billing_enabled&&!confirm('Suspender novas vendas e liberar todos os lançamentos? As renovações já autorizadas continuam no Mercado Pago.'))return;
     await busy('saveBillingSettings','ownerBillingMsg',async()=>{
-      state.access=await billingRequest({action:'settings',monthly_price:price,enabled,plan_title:title,cycle_days:30});state.editing=false;renderAccess();
+      state.access=await billingRequest({action:'settings',monthly_price:price,enabled,plan_title:title,cycle_days:30});state.editing=false;renderAccess();msg('subscriptionMsg','');
       msg('ownerBillingMsg','Plano salvo. '+money(price)+' a cada 30 dias para novas contratações.');
     });
   }
@@ -356,6 +353,7 @@
     });
   }
   function onPage(page){
+    window.SamPayments.onPage(page);
     if(page==='gestao-adicional')loadAdditional();
     if(page==='assinatura'&&!state.syncOnReturn)refreshAccess();
     applyWriteState();

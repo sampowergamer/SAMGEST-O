@@ -1,88 +1,56 @@
-# SAM Gestão 2.3.1 • Mercado Pago
+# SAM Gestão 2.3.2 • Recebimentos no painel ADM
 
-**30 dias grátis. Depois, R$ 14,90 a cada 30 dias com renovação automática autorizada pelo cliente.** O valor e o título são editáveis no app Android 1.1.1 e no site. A conta proprietária continua gratuita.
+Esta atualização é para o site **samgestaopacoteiros** já ligado ao banco 2.3.1. O Android continua usando o mesmo servidor. Os campos de credenciais ficam no painel web, inclusive pelo navegador do celular.
 
-## 1. Atualizar o banco
+## Publicar uma vez
 
-1. Entre no [SQL Editor do projeto usado pelo SAM Gestão](https://supabase.com/dashboard/project/bmlwbscjjonbhwyvhzmc/sql/new). Confira o projeto e o backup antes da alteração.
-2. Abra o arquivo **ATUALIZAR-SAM-Gestao-2.3.1.sql** que acompanha o site, copie tudo e execute uma vez no editor. Esse arquivo reúne as alterações necessárias desde a versão 2.1, incluindo a 2.2.2. Não execute as migrações antigas em seguida.
-3. O resultado deve mostrar versão 2.3.1, valor inicial 14.90 e pelo menos uma conta ADM. A primeira instalação mantém as vendas desativadas. Se aparecer zero em contas_adm, confirme o e-mail da conta proprietária que já existia no projeto e execute o instalador novamente. A autorização do ADM é verificada no banco.
+1. Extraia o ZIP no computador. Abra a pasta até encontrar **index.html**, **package.json** e **netlify.toml** juntos.
+2. No repositório GitHub que publica o SAM Gestão, abra a pasta que contém o index.html atual. Clique em **Add file → Upload files**. Arraste todo o conteúdo extraído de uma só vez, incluindo as pastas **android**, **netlify**, **server** e **scripts**. Mantenha os demais arquivos do projeto.
+3. Salve na branch de produção habitual. Acompanhe a [publicação na Netlify](https://app.netlify.com/projects/samgestaopacoteiros/deploys). O arquivo netlify.toml define o comando **npm run build**, a pasta pública **dist** e as funções **netlify/functions**. O envio de uma pasta estática pela área de arrastar e soltar deixa o servidor de pagamentos de fora.
+4. Quando a publicação terminar, abra a [versão do webhook](https://samgestaopacoteiros.netlify.app/.netlify/functions/mercadopago-webhook). Deve aparecer **2.3.2**. Essa consulta apenas confirma a publicação. Se ainda mostrar a antiga, confira o último deploy publicado e a pasta usada pelo GitHub.
+5. Atualize o [SAM Gestão](https://samgestaopacoteiros.netlify.app/) com Ctrl + F5. No celular, recarregue a página.
 
-A atualização preserva pacotes, lançamentos, indicações, prazos e pagamentos válidos. Reaplicar o instalador mantém o valor escolhido. O mesmo arquivo atende quem já usa a versão 2.3.0. Novas indicações ficam pausadas e **Indique e ganhe** aparece como **Em breve** no site e no aplicativo.
+A atualização dispensa SQL novo para quem já instalou o banco 2.3.1. Preserve o projeto Supabase, o site da Netlify, as variáveis já existentes e os dados das assinaturas anteriores.
 
-### Login pelo Google
+## Configurar a conta de produção
 
-Em [Authentication → URL Configuration](https://supabase.com/dashboard/project/bmlwbscjjonbhwyvhzmc/auth/url-configuration), preserve o endereço `https://samgestaopacoteiros.netlify.app/` em **Site URL** e na lista de destinos permitidos. Em **Redirect URLs**, adicione separadamente os dois endereços do app.
+1. Entre com sua conta ADM e abra **Administração → Configurar Mercado Pago**.
+2. Se o Supabase indicar **Conectado**, conserve a chave. Se aparecer **Revisar chave**, leia a mensagem. Para corrigir uma chave inválida, abra **Conexão com o Supabase** e use **Verificar e salvar chave** com a chave Secret ou service_role do [projeto do SAM Gestão](https://supabase.com/dashboard/project/bmlwbscjjonbhwyvhzmc/settings/api-keys). A chave pública e a senha do banco não servem para essa etapa.
+3. Em [Suas integrações](https://www.mercadopago.com.br/developers/panel/app), abra a aplicação de assinaturas da conta brasileira que vai receber. Se precisar do Access Token, escolha **Credenciais → Produção**. O prefixo da chave sozinho não identifica o ambiente.
+4. Em **Webhooks**, confira a URL de produção abaixo. Selecione **Pagamentos** e **Planos e assinaturas** e salve. Se isso já estiver certo, conserve a configuração. A assinatura secreta vem da seção Webhooks da mesma aplicação.
+5. No SAM, deixe em branco cada valor que já estiver correto. Se precisar, cole o Access Token e a assinatura secreta nos campos protegidos. **Só verificar** consulta a conta e a permissão para ler assinaturas, sem alterar a configuração. **Verificar e salvar** repete a conferência e, em caso de sucesso, grava as chaves para uso imediato. A confirmação da assinatura secreta depende de um evento real posterior.
+6. Para abrir as vendas, use **Editar plano**. Confira o preço de R$ 14,90 a cada 30 dias, marque **Ativar cobrança pelo Mercado Pago**, clique em **Salvar plano** e confirme. A publicação e a gravação das chaves, por si sós, não habilitam a cobrança.
+7. Quando um cliente autorizar a assinatura no Mercado Pago, confira o painel. **Atualizar conexão** consulta o último registro. A página também confere periodicamente enquanto estiver aberta. A indicação **Webhook confirmado** exige um evento de produção assinado, reconhecido pelo Mercado Pago e vinculado ao SAM. A autorização do cliente é diferente de um pagamento aprovado. Confira o primeiro recebimento no extrato.
 
-- `https://samgestaopacoteiros.netlify.app/android/voltar/`
-- `br.com.samgestao.app://login/callback`
+**URL de produção**
 
-Se o Google já estiver habilitado, conserve as credenciais do provedor. O endereço usado pelo Google Cloud para o Supabase é `https://bmlwbscjjonbhwyvhzmc.supabase.co/auth/v1/callback`. O domínio do site publica a associação do pacote Android em `/.well-known/assetlinks.json`. Os caminhos do aplicativo ficam em `/android/`. Apenas o retorno do login e do pagamento são associados ao app.
-
-Após a publicação, teste **Continuar com Google** no Android 1.1.1 e no próprio site. A entrada iniciada no Android deve voltar ao app. Se o navegador pedir permissão, toque em **Abrir SAM Gestão** e confira **Configurações → Aplicativos → SAM Gestão → Abrir por padrão → Abrir links compatíveis**. O login iniciado no site continua no navegador.
-
-## 2. Configurar a aplicação de produção
-
-Abra [Suas integrações no Mercado Pago](https://www.mercadopago.com.br/developers/panel/app) com a conta que vai receber. Escolha uma aplicação habilitada para Assinaturas. Use o Access Token de produção dessa mesma aplicação.
-
-Copie o endereço abaixo no campo de URL de produção em **Webhooks**. Se a plataforma pedir validação da URL antes de salvá-la, publique o projeto conforme o passo 3, volte a este passo e faça uma nova publicação ao cadastrar o segredo.
-
-```text
+~~~text
 https://samgestaopacoteiros.netlify.app/.netlify/functions/mercadopago-webhook
-```
+~~~
 
-Marque **Planos e assinaturas** e **Pagamentos**. Os tópicos usados são `subscription_preapproval`, `subscription_authorized_payment` e `payment`. Salve e obtenha a assinatura secreta desse webhook.
+## Como trocar uma chave
 
-Abra as [variáveis do site na Netlify](https://app.netlify.com/projects/samgestaopacoteiros/configuration/env). Configure o contexto de produção e inclua o escopo Functions, quando disponível.
+Volte ao mesmo painel e preencha somente o campo a substituir. A gravação aprovada passa a valer no site e no aplicativo sem publicar outra versão. A troca da assinatura secreta exige copiar o valor correto da mesma aplicação. Uma assinatura incorreta impede a confirmação dos eventos até ser corrigida. Você pode ativar o plano enquanto aguarda o primeiro evento real.
 
-| Variável privada | Valor a colocar apenas na Netlify |
-| --- | --- |
-| `SUPABASE_SERVICE_ROLE_KEY` | Chave de servidor do [Supabase do SAM Gestão](https://supabase.com/dashboard/project/bmlwbscjjonbhwyvhzmc/settings/api-keys), do tipo secret ou service_role |
-| `MERCADO_PAGO_ACCESS_TOKEN` | Access Token de produção que pertence à conta recebedora |
-| `MERCADO_PAGO_WEBHOOK_SECRET` | Assinatura secreta gerada em Webhooks na mesma aplicação |
+Os clientes novos têm 30 dias grátis com o plano ativo. A renovação exige autorização. A conta responsável é gratuita. Os prazos já concedidos são preservados e mudar o preço vale para novas contratações. Desativar novas vendas não cancela autorizações anteriores.
 
-O pacote já usa `APP_URL=https://samgestaopacoteiros.netlify.app`, `SUPABASE_URL=https://bmlwbscjjonbhwyvhzmc.supabase.co` e `MP_MODE=production`. Confira esses valores caso as variáveis já existam. O config.js contém apenas dados públicos do site atual. Se houver uma variável de build `SUPABASE_ANON_KEY`, ela deve corresponder à chave pública desse mesmo projeto.
+## Segurança e diagnóstico
 
-**Mantenha as três chaves privadas fora do chat, do GitHub, dos arquivos públicos e do APK.** Se houver assinaturas Stripe em produção, conserve as chaves e o webhook antigos para conciliação e cancelamento. A nova contratação usa o Mercado Pago.
+- Digite segredos somente no painel HTTPS oficial. Nunca envie chaves no chat, no repositório ou em capturas de tela.
+- A sessão do ADM é validada pelo Supabase e pela autorização de proprietário no banco. O site consulta o status sem baixar as chaves salvas. A API reserva a renovação automática da sessão para falhas de autenticação anteriores à operação.
+- Os novos valores ficam no armazenamento privado do site na Netlify, cifrados com AES-256-GCM. A chave de cifragem é gerada no servidor e fica em outro armazenamento do mesmo site. Quem controla o código e a hospedagem deve ser de confiança. Preserve ambos os armazenamentos e restrinja o acesso da equipe. Os valores salvos no painel têm prioridade sobre as variáveis originais.
+- Se houver uma recusa do Mercado Pago, confira as credenciais de produção, a conta recebedora e a permissão da aplicação para assinaturas. Uma troca de recebedor com assinaturas em andamento pode ser bloqueada para preservar os vínculos.
+- Se a conta estiver verificada, mas o webhook ainda aguardar evento, confira a URL, os eventos escolhidos e o histórico de entregas dentro da aplicação do Mercado Pago. Um erro HTTP 401 nesse histórico exige verificar a assinatura, a aplicação e a entrega. O login do ADM é independente da notificação.
+- As funções devem estar na publicação principal do domínio original. Para um erro de armazenamento privado, confira o serviço Netlify Blobs e os logs da função mp-admin. Evite compartilhar conteúdo de requisições ou cabeçalhos.
 
-## 3. Publicar a atualização no site existente
+## Conferências técnicas
 
-Extraia o ZIP do site. No repositório GitHub ligado à Netlify, coloque o conteúdo da pasta na raiz em que ficam index.html, package.json e netlify.toml. Mantenha também as pastas android, netlify/functions, scripts e server. O arquivo android/assetlinks.json contém a identificação pública da assinatura do APK. O build gera a pasta .well-known automaticamente. Publique na branch de produção usada pelo projeto existente. A configuração incluída usa Node 22, comando `npm run build`, diretório público `dist` e funções em `netlify/functions`.
+Com Node.js 22.12 ou superior, execute os comandos abaixo na pasta do projeto. O último consulta a instalação pública e deve ser executado após a publicação.
 
-O envio isolado da pasta dist publica somente a interface. Para receber notificações, publique também as funções. Para implantação local com o CLI da Netlify já instalado, na raiz extraída do site, use os comandos a seguir. Ao vincular, escolha o projeto existente **samgestaopacoteiros** e confira o endereço antes da publicação em produção.
-
-```bash
+~~~sh
 npm ci
 npm run check
 npm test
-npm run test:sql
 npm run build
-netlify login
-netlify link
-netlify status
-netlify deploy --prod
 npm run verificar
-```
-
-Se você usar o CLI, atualize também o repositório conectado para que uma publicação posterior preserve as mudanças. Faça novo deploy após mudar qualquer variável de servidor.
-
-## 4. Conferir e ligar a cobrança
-
-1. Abra a [URL do webhook](https://samgestaopacoteiros.netlify.app/.netlify/functions/mercadopago-webhook). Ela deve exibir a versão 2.3.1 e o método POST. Um erro 404 indica que a função ainda não foi publicada. Abrir a URL não gera cobrança.
-2. Em **Webhooks** do Mercado Pago, envie uma simulação de Pagamentos e confira o retorno HTTP 200. Uma simulação marcada como teste não concede acesso pago. Se aparecer 401, verifique a assinatura secreta da aplicação, o ambiente e o deploy.
-3. Entre no site em **Administração → Editar plano e webhook** ou no app em **Mais → Administração → Mercado Pago**. Toque em **Atualizar situação** ou **Atualizar configuração**. Confira a última simulação, a presença das credenciais e o título. O ADM pode salvar um novo preço com a cobrança desativada.
-4. Confira o valor de R$ 14,90, marque **Ativar cobrança pelo Mercado Pago** e toque em **Salvar plano**. A ativação confere a conta recebedora no provedor. Clientes atuais sem teste anterior ganham 30 dias a partir da ativação. Novas contas ganham 30 dias a partir do cadastro com o plano ativo. Reativar preserva prazos antigos.
-5. Com uma conta comum, verifique o prazo antes de autorizar qualquer assinatura. A primeira cobrança está programada para depois do teste ou do prazo já pago, o que terminar por último. Se o prazo já terminou, a contratação pode gerar cobrança imediata. A contratação em produção é real. O sistema exige confirmação da data de início pelo Mercado Pago se ainda houver dias gratuitos ou pagos. Se o provedor não confirmar essa data, aguarde o fim do prazo para assinar. Valide a primeira venda no extrato do Mercado Pago e no campo de acesso pago do SAM Gestão.
-
-## Como funciona
-
-- O cliente entra em **Minha assinatura** no menu web ou em **Mais → Minha assinatura** no Android, confere o preço e autoriza a renovação no Mercado Pago com o mesmo e-mail. Ao voltar ao app, pode tocar em **Conferir situação**. No site, use **Atualizar situação**.
-- O servidor confere a assinatura HMAC, a referência da conta, o vendedor, o ambiente, o valor em reais e o estado do pagamento. Uma autorização pendente ou o retorno do navegador, por si só, não concedem o período pago.
-- A cobrança aprovada concede 30 dias. A repetição da mesma notificação não soma outro período. Estornos, inclusive parciais, e contestações retiram o acesso daquele pagamento e podem colocar recompensas para revisão.
-- O botão **Cancelar renovação** mantém o prazo já concedido. Sem novo pagamento após o prazo, o cliente conserva a consulta e a exportação do histórico. O servidor bloqueia novos lançamentos.
-- Alterar o preço muda novas contratações. Autorizações em andamento ou confirmadas mantêm o preço original. Desativar a venda no ADM libera os lançamentos e interrompe novas vendas. Renovações existentes continuam até o cancelamento no provedor.
-- Ainda é necessário validar a implantação, as credenciais e o primeiro pagamento real na conta recebedora. Os testes locais usam dados simulados e PostgreSQL local.
-
-## Referências oficiais
-
-[Assinatura com autorização no checkout](https://www.mercadopago.com.br/developers/pt/docs/subscriptions/integration-configuration/subscription-no-associated-plan/pending-payments) · [Eventos de assinatura](https://www.mercadopago.com.br/developers/pt/docs/subscriptions/subscription-notifications) · [Variáveis das funções Netlify](https://docs.netlify.com/build/functions/environment-variables/) · [Publicação pelo CLI](https://docs.netlify.com/api-and-cli-guides/cli-guides/get-started-with-cli/)
+~~~

@@ -41,3 +41,39 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}.action-row{displa
 #assinatura .action-row{gap:12px}
 #assinatura #subscribeBtn:not(:disabled){background:#2269cc}
 #assinatura .panel p{line-height:1.55}
+/* Configuração privada do recebimento */
+#mpPanel,#ownerBillingPanel{scroll-margin:20px}
+#mpPanel h3{font-size:23px;line-height:1.35;letter-spacing:-.5px}
+#mpPanel h4{margin:0 0 8px;font-size:17px;color:#eff6ff}
+#mpPanel .hint,#mpPanel .message,#mpPanel a{font-size:14px;line-height:1.55}
+#mpPanel .hint{color:#aec4dc;margin:6px 0 12px}
+#mpPanel .mp-status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #2b435c;border-radius:13px;background:#091a2c;margin:18px 0 12px}
+#mpPanel .mp-status div{padding:13px 16px;min-width:0}
+#mpPanel .mp-status div+div{border-left:1px solid #28425c}
+#mpPanel .mp-status span{display:block;color:#aabed5;font-size:13px;margin-bottom:4px}
+#mpPanel .mp-status strong{font-size:14px;line-height:1.3;font-weight:700;letter-spacing:.01em}
+#mpPanel [data-state="ok"]{color:#71e8be}
+#mpPanel [data-state="attention"]{color:#ffcf83}
+#mpPanel [data-state="error"]{color:#ffadae}
+#mpPanel .mp-status strong::before{content:'';display:inline-block;width:7px;height:7px;border-radius:100%;vertical-align:2px;margin-right:7px;background:currentColor}
+#mpPanel .mp-columns{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:22px}
+#mpPanel .mp-columns>div{min-width:0}
+#mpPanel .mp-columns>div+div{border-left:1px solid #2d435f;padding-left:28px}
+#mpPanel .mp-columns label,#mpPanel details label{font-size:14px;color:#d1e2f6;font-weight:650}
+#mpPanel details{border-bottom:1px solid #2b435c;padding:6px 0 14px}
+#mpPanel summary{cursor:pointer;color:#add4f8;width:fit-content;font-size:14px;font-weight:650}
+#mpPanel .mp-seal{display:flex;gap:14px;align-items:flex-end;margin-bottom:6px}
+#mpPanel .mp-seal>div{flex:1;min-width:0}
+#mpPanel .mp-seal button{margin:0}
+#mpPanel input:focus-visible,#mpPanel button:focus-visible,#mpPanel summary:focus-visible,#mpPanel a:focus-visible{outline:2px solid #61e5eb;outline-offset:3px}
+#mpPanel .action-row button,#ownerBillingPanel .action-row button{width:auto;margin:0;flex:1 0 auto;max-width:100%}
+#mpPanel #mpSave,#ownerBillingPanel #saveBillingSettings{background:#46e2cf;color:#092536}
+#mpPanel #mpWebhook{font-size:14px}
+#mpPanel #mpLastEvent{margin:20px 0 8px}
+#mpPanel .message:empty,#mpPanel #mpVerified:empty{display:none}
+#mpPanel #mpSetupMsg{padding:12px 14px;background:#332625;border-radius:10px;font-size:14px;color:#ffd0af}
+#adminPlan{margin:6px 0 4px 8px}
+@media(max-width:1080px){#mpPanel .mp-columns{grid-template-columns:1fr;gap:20px}#mpPanel .mp-columns>div+div{padding:20px 0 0;border-left:0;border-top:1px solid #2b435c}}
+@media(max-width:680px){#mpPanel .mp-status{grid-template-columns:1fr}#mpPanel .mp-status div+div{border-left:0;border-top:1px solid #28425c}#mpPanel .mp-status div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px}#mpPanel .mp-status strong{text-align:right}#mpPanel .mp-status span{margin-bottom:0}#mpPanel .mp-seal{display:grid;grid-template-columns:minmax(0,1fr)}#mpPanel .action-row button,#ownerBillingPanel .action-row button{width:100%}#adminPlan{display:block;margin-left:0}}
+
+#mpPanel .mp-columns a{display:inline-block;margin:12px 0 0}

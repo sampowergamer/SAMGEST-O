@@ -10,8 +10,8 @@
   <title>SAM GESTÃO | Controle de entregas</title>
   <link rel="manifest" href="manifest.json">
   <link rel="preload" as="image" href="banner-entregas.webp" fetchpriority="high">
-  <link rel="stylesheet" href="style.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="style.css?v=2.3.2">
+  <script src="supabase.js?v=2.3.2"></script>
 </head>
 <body>
   <div id="loginView" class="login-wrap">
@@ -105,7 +105,7 @@
         </article>
         <article class="panel"><div class="panel-head"><h3>Minha assinatura</h3><span id="settingsMembership" class="pill">Carregando</span></div><p>Confira seus 30 dias grátis, o valor da renovação e seus pagamentos.</p><button id="openSubscription" class="secondary">Ver assinatura</button></article>
         <article class="panel"><div class="panel-head"><h3>Indique e ganhe</h3><span class="pill">Em breve</span></div></article>
-        <button id="replayUpdate" class="secondary">Rever novidades da versão 2.3.1</button>
+        <button id="replayUpdate" class="secondary">Rever novidades da versão 2.3.2</button>
       </section>
 
       <section id="gestao-adicional" class="page hidden">
@@ -142,17 +142,54 @@
             <label for="ownerMonthlyPrice">Valor por 30 dias (R$)</label><input id="ownerMonthlyPrice" type="text" inputmode="decimal" maxlength="8" required placeholder="14,90">
             <label class="check-line"><input id="ownerBillingEnabled" type="checkbox"> Ativar cobrança pelo Mercado Pago</label>
             <p class="muted">Novos clientes têm 30 dias grátis. Mudanças de preço valem para novas contratações. Desativar libera os lançamentos e suspende novas vendas. Renovações existentes continuam no Mercado Pago.</p>
-            <button id="saveBillingSettings">Salvar plano</button>
+            <div class="action-row"><button id="saveBillingSettings">Salvar plano</button><button id="goToMp" class="secondary">Configurar recebimento ↓</button></div>
             <p id="ownerBillingMsg" class="message" role="status"></p>
           </article>
-          <article id="mpPanel" class="panel hidden">
-            <div class="panel-head"><h3>Mercado Pago</h3><span id="mpBadge" class="pill"></span></div>
-            <p id="mpSetupMsg" role="status"></p>
-            <label class="mp-address" for="mpWebhook">URL do webhook de produção</label>
-            <div class="mp-url"><input id="mpWebhook" type="text" readonly><button class="secondary" id="copyWebhook">Copiar URL</button></div>
-            <p class="muted">Em Webhooks da sua aplicação, selecione <b>Pagamentos</b> e <b>Planos e assinaturas</b>. Salve o Access Token e a assinatura secreta nas variáveis da Netlify.</p>
-            <p id="mpLastEvent"></p><p id="mpCopyMsg" role="status"></p>
-            <a href="https://www.mercadopago.com.br/developers/panel/app" target="_blank" rel="noopener noreferrer">Abrir minhas integrações ↗</a>
+          <article id="mpPanel" class="panel hidden" aria-labelledby="mpTitle">
+            <div class="panel-head">
+              <div><span class="eyebrow">CONTA RECEBEDORA</span><h3 id="mpTitle">Mercado Pago</h3></div>
+              <span id="mpBadge" class="pill">Consultando</span>
+            </div>
+            <div class="mp-status" aria-live="polite">
+              <div><span>Supabase</span><strong id="mpDB">Consultando…</strong></div>
+              <div><span>Conta de produção</span><strong id="mpAccount">Consultando…</strong></div>
+              <div><span>Webhook</span><strong id="mpProof">Consultando…</strong></div>
+            </div>
+            <p id="mpSetupMsg" role="status" class="hidden"></p>
+            <details id="mpDatabase">
+              <summary>Conexão com o Supabase</summary>
+              <p class="hint" id="mpDbText">Para trocar a chave de servidor, copie uma chave Secret ou service_role deste projeto.</p>
+              <a href="https://supabase.com/dashboard/project/bmlwbscjjonbhwyvhzmc/settings/api-keys" target="_blank" rel="noopener noreferrer">Abrir chaves do projeto ↗</a>
+              <div class="mp-seal form-panel">
+                <div><label for="mpService">Chave de servidor do Supabase</label>
+                <input id="mpService" type="password" maxlength="3000" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="Cole a chave de servidor"></div>
+                <button type="button" class="secondary" id="mpSaveDb" disabled>Verificar e salvar chave</button>
+              </div>
+              <p id="mpDbResult" class="message" role="status"></p>
+            </details>
+            <div class="mp-columns">
+              <div class="form-panel">
+                <h4>Credenciais de produção</h4>
+                <p class="hint">Deixe em branco o que já está salvo. Ao trocar uma chave, cole só o novo valor.</p>
+                <label for="mpAccessToken">Access Token</label>
+                <input id="mpAccessToken" type="password" maxlength="1500" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Access Token de produção">
+                <label for="mpSecret">Assinatura secreta do webhook</label>
+                <input id="mpSecret" type="password" maxlength="600" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Copie de Webhooks">
+                <div class="action-row"><button type="button" id="mpSave" disabled>Verificar e salvar</button><button type="button" id="mpCheck" class="secondary" disabled>Só verificar</button></div>
+                <p class="message" id="mpResult" role="status"></p>
+                <p class="hint" id="mpVerified"></p>
+              </div>
+              <div>
+                <h4>Notificações do Mercado Pago</h4>
+                <p class="hint">Na mesma aplicação, abra <b>Webhooks</b> em produção. Selecione <b>Pagamentos</b> e <b>Planos e assinaturas</b>.</p>
+                <label class="mp-address" for="mpWebhook">URL de produção</label>
+                <div class="mp-url"><input id="mpWebhook" type="text" readonly><button class="secondary" type="button" id="copyWebhook">Copiar URL</button></div>
+                <p id="mpCopyMsg" class="message" role="status"></p>
+                <a href="https://www.mercadopago.com.br/developers/panel/app" target="_blank" rel="noopener noreferrer">Abrir minhas integrações ↗</a>
+                <p class="hint" id="mpLastEvent">A confirmação depende de uma notificação real com assinatura válida.</p>
+                <div class="action-row"><button type="button" class="secondary" id="mpRefresh">Atualizar conexão</button><button type="button" id="mpPlan" class="secondary">Editar plano ↑</button></div>
+              </div>
+            </div>
           </article>
         </div>
       </section>
@@ -164,9 +201,11 @@
     <div class="consent-card"><span class="eyebrow">PRIVACIDADE E TRANSPARÊNCIA</span><h2 id="consentTitle">Antes de começar</h2><p>Para oferecer os recursos do SAM GESTÃO, precisamos tratar alguns dados associados à sua conta e às informações que você registrar.</p><div class="consent-scroll"><h3>Quais dados são utilizados?</h3><p>Dados básicos de identificação da conta, como nome, e-mail e foto de perfil fornecidos pelo Google quando você escolhe esse método de acesso; além de registros de produção, entregas, ajustes e pagamentos que você inserir.</p><h3>Para quais finalidades?</h3><p>Autenticar seu acesso, exibir seu perfil, salvar seus lançamentos, gerar relatórios e proteger o funcionamento da plataforma.</p><h3>Compartilhamento e proteção</h3><p>Os dados são armazenados na infraestrutura Supabase utilizada pelo responsável pelo SAM GESTÃO. O acesso aos registros deve ser limitado por conta, mediante autenticação e políticas de segurança. Não autorize o uso de dados de terceiros sem permissão.</p><h3>Seus direitos</h3><p>Você pode solicitar informações, correção ou exclusão de dados ao responsável pela plataforma. A aceitação não autoriza divulgação pública dos seus registros.</p><h3>Importante</h3><p>Este texto é uma base inicial de transparência e não substitui uma revisão jurídica nem uma política de privacidade completa com identificação e contato do controlador, prazos de retenção e demais informações aplicáveis.</p></div><label class="consent-check"><input id="consentCheck" type="checkbox"><span>Li e concordo com o tratamento dos dados descrito acima para utilizar o SAM GESTÃO.</span></label><button id="acceptConsent" class="primary-btn" disabled>Confirmar e continuar</button><p id="consentMsg" class="message"></p></div>
   </div>
   <script src="config.js"></script>
-  <div id="releaseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="releaseTitle" tabindex="-1"><div class="consent-card release-card"><span class="eyebrow">ATUALIZAÇÃO 2.3.1</span><h2 id="releaseTitle">O SAM GESTÃO cresceu com você.</h2><p>Conheça os novos controles para acompanhar melhor sua rotina de entregas.</p><div class="release-features"><article><span class="feature-symbol" aria-hidden="true">☀</span><div><h3>Manhã e tarde, cada uma com seu valor</h3><p>Registre cargas e acompanhe a produção de cada turno.</p></div></article><article><span class="feature-symbol" aria-hidden="true">⛽</span><div><h3>Seu combustível na conta</h3><p>Veja os vales recebidos, os abastecimentos e o saldo da quinzena.</p></div></article><article><span class="feature-symbol" aria-hidden="true">✓</span><div><h3>Fechamento por quinzena</h3><p>Confira o resultado do período e baixe seu relatório.</p></div></article></div><p class="notice">Você encontra os novos controles em <b>Configurações → Gestão adicional</b>.</p><h3>30 dias grátis e renovação pelo Mercado Pago</h3><p>A assinatura ajuda a pagar o servidor, a manutenção e as melhorias da plataforma. Assim conseguimos cuidar do funcionamento do SAM GESTÃO e continuar evoluindo.</p><p id="releaseTrialText"></p><p id="releasePriceText"></p><div class="action-row"><button id="releaseExplore">Conhecer Gestão adicional</button><button id="releaseContinue" class="secondary">Entendi, continuar</button></div><p id="releaseMsg" class="message" role="status"></p></div></div>
-  <script src="app.js"></script>
-  <script src="additional.js"></script>
-  <script src="administration.js"></script>
+  <div id="releaseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="releaseTitle" tabindex="-1"><div class="consent-card release-card"><span class="eyebrow">ATUALIZAÇÃO 2.3.2</span><h2 id="releaseTitle">O SAM GESTÃO cresceu com você.</h2><p>Conheça os novos controles para acompanhar melhor sua rotina de entregas.</p><div class="release-features"><article><span class="feature-symbol" aria-hidden="true">☀</span><div><h3>Manhã e tarde, cada uma com seu valor</h3><p>Registre cargas e acompanhe a produção de cada turno.</p></div></article><article><span class="feature-symbol" aria-hidden="true">⛽</span><div><h3>Seu combustível na conta</h3><p>Veja os vales recebidos, os abastecimentos e o saldo da quinzena.</p></div></article><article><span class="feature-symbol" aria-hidden="true">✓</span><div><h3>Fechamento por quinzena</h3><p>Confira o resultado do período e baixe seu relatório.</p></div></article></div><p class="notice">Você encontra os novos controles em <b>Configurações → Gestão adicional</b>.</p><h3>30 dias grátis e renovação pelo Mercado Pago</h3><p>A assinatura ajuda a pagar o servidor, a manutenção e as melhorias da plataforma. Assim conseguimos cuidar do funcionamento do SAM GESTÃO e continuar evoluindo.</p><p id="releaseTrialText"></p><p id="releasePriceText"></p><div class="action-row"><button id="releaseExplore">Conhecer Gestão adicional</button><button id="releaseContinue" class="secondary">Entendi, continuar</button></div><p id="releaseMsg" class="message" role="status"></p></div></div>
+  <script src="access.js?v=2.3.2"></script>
+  <script src="mp-admin.js?v=2.3.2"></script>
+  <script src="app.js?v=2.3.2"></script>
+  <script src="additional.js?v=2.3.2"></script>
+  <script src="administration.js?v=2.3.2"></script>
 </body>
 </html>
